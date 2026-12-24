@@ -390,6 +390,7 @@
   .dock-btn {
     appearance: none; border: 0; background: rgba(128,128,128,0.28); color: inherit;
     font: inherit; font-size: 12.5px; font-weight: 600; min-height: 38px; padding: 0 11px; border-radius: 10px; cursor: pointer;
+    white-space: nowrap;
   }
   .dock-btn.go { background: var(--key); color: var(--on-key); }
 
@@ -514,16 +515,14 @@
   /* Playlist (묶음 연속 재생) */
   .pl-sheet { max-width: 560px; }
   .pl-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .pl-open-btn {
-    appearance: none; border: 0; background: var(--key); color: var(--on-key);
-    border-radius: 12px; min-height: 42px; padding: 0 14px;
-    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
+  /* #plBox(.preview-box, aspect-ratio 16/9)를 꽉 채워 iframe이 0px로 찌그러지지 않게 절대 배치 */
+  #plYtHost {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; background: #000;
   }
-  .pl-open-btn:active { transform: scale(0.97); }
-  .pl-open-btn span { font-size: 12px; font-weight: 600; opacity: 0.85; }
-  #plYtHost { width: 100%; height: 100%; }
-  #plYtPlayerBox { width: 100%; height: 100%; }
+  #plYtPlayerBox {
+    display: block; width: 100%; height: 100%; border: 0;
+  }
   #plFallback { width: 100%; height: 100%; }
   .pl-fallback-box { display: flex; flex-direction: column; align-items: center; }
   .pl-meta-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1428,12 +1427,25 @@
 
   // Tabs & docks
   let currentTab = 'capture';
+  function activeTarget() {
+    if (!activeUnitKey) return null;
+    const { targets } = buildLearningTargets();
+    return targets.find(x => x.key === activeUnitKey) || null;
+  }
   function syncDocks() {
+    const t = activeTarget();
+    if (activeUnitKey && !t) activeUnitKey = null; // 지워진 묶음/클립이 선택된 채 남지 않게
     $('groupDock').classList.toggle('open', currentTab === 'learn' && groupMode);
-    $('loopDock').classList.toggle('open', currentTab === 'learn' && !groupMode && !!activeUnitKey);
+    $('loopDock').classList.toggle('open', currentTab === 'learn' && !groupMode && !!t);
     $('gDockCount').textContent = `${selectedKeys.size}개 선택됨`;
     $('groupModeBtn').classList.toggle('active', groupMode);
     $('groupModeBtn').textContent = groupMode ? '선택 중…' : '클립 묶기';
+    // 하단 바 가운데 버튼: 묶음이면 '▶ 전체 재생'(연속 재생 열기), 단일 클립이면 '영상 보기'(찍기 탭에서 열기)
+    const isGroup = !!(t && t.kind === 'group');
+    const openBtn = $('dockOpen');
+    const label = isGroup ? '▶ 전체 재생' : '영상 보기';
+    if (openBtn.textContent !== label) openBtn.textContent = label;
+    openBtn.setAttribute('aria-label', isGroup ? '묶음 전체 재생' : '영상 보기');
   }
   function switchTab(tab) {
     if (pl.open && tab !== 'learn') closePlaylist();
@@ -1569,9 +1581,6 @@
             </div>
           </div>
           ${subHTML}
-          ${isGroup && !groupMode && t.clips.length >= 2 ? `
-            <button type="button" class="pl-open-btn" data-act="play-all" data-key="${esc(t.key)}">▶ 전체 재생<span>${t.clips.length}개 클립 연속</span></button>
-          ` : ''}
           <div class="unit-foot">
             <span>${isGroup ? `영상 ${new Set(t.clips.map(c => c.videoId || c.videoTitle)).size}개 조합` : esc(t.clips[0]?.videoTitle || '')}</span>
             ${groupMode ? '' : `
@@ -1842,10 +1851,6 @@
         openInstantPreview(act.dataset.clipId, act.dataset.unitKey);
         return;
       }
-      if (act.dataset.act === 'play-all') {
-        openPlaylist(act.dataset.key);
-        return;
-      }
       const key = act.dataset.key;
       const [kind, id] = key.split(':');
       if (act.dataset.act === 'status') {
@@ -1940,9 +1945,9 @@
 
   // Playback dock buttons (steps through clips inside a group, then next learning target!)
   $('dockOpen').onclick = () => {
-    const { targets } = buildLearningTargets();
-    const t = targets.find(x => x.key === activeUnitKey);
+    const t = activeTarget();
     if (!t) return;
+    if (t.kind === 'group') { openPlaylist(t.key); return; }
     const c = t.clips[activeClipIdx] || t.clips[0];
     if (!c) return;
     openClipInCapture(c, { autoplay: true });
@@ -1978,6 +1983,7 @@
     open: false, unitKey: null, unitTitle: '', clips: [], idx: 0,
     repeat: false, speed: 1, playing: false, kind: 'missing',
     ytReady: false, ytPlayer: null, ytVideoId: '', ytPending: null,
+    ytFresh: false, ytSeekGuard: null,
     localName: '', armed: false, atEnd: false, error: false, timer: null
   };
 
@@ -2055,17 +2061,37 @@
     renderPlList();
   }
 
+  const PL_SEEK_TOL = 1; // 시작점과 이 정도(초) 안이면 이미 그 위치에서 시작한 것으로 본다
+
+  function plYtNow() {
+    try {
+      const t = Number(pl.ytPlayer.getCurrentTime());
+      return isFinite(t) ? t : NaN;
+    } catch { return NaN; }
+  }
+
   function plStartYtClip(videoId, startSec, autoplay) {
+    startSec = Math.max(0, Number(startSec) || 0);
+    autoplay = autoplay !== false;
     pl.ytPending = { videoId, startSec, autoplay };
     if (!pl.ytPlayer) {
       loadYTApi().then(YT => {
         if (!pl.open || pl.kind !== 'yt' || pl.ytPlayer) return;
         const p = pl.ytPending || { videoId, startSec, autoplay };
         pl.ytVideoId = p.videoId;
+        pl.ytFresh = true; // 방금 만든 플레이어 — 아직 이 클립으로 시작 전
+        pl.ytSeekGuard = null;
         pl.ytPlayer = new YT.Player('plYtPlayerBox', {
           width: '100%', height: '100%',
           videoId: p.videoId,
-          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+          playerVars: {
+            autoplay: p.autoplay ? 1 : 0,
+            start: Math.floor(Math.max(0, Number(p.startSec) || 0)),
+            playsinline: 1,
+            rel: 0,
+            modestbranding: 1,
+            controls: 1
+          },
           events: { onReady: plOnYtReady, onStateChange: plOnYtState, onError: plOnYtError }
         });
       }).catch(() => {
@@ -2079,19 +2105,49 @@
 
   function plApplyYtClip(videoId, startSec, autoplay) {
     if (!pl.ytReady || !pl.ytPlayer) return;
+    startSec = Math.max(0, Number(startSec) || 0);
+    autoplay = autoplay !== false;
     pl.armed = false;
+    const sameVideo = pl.ytVideoId === videoId;
     try {
-      if (pl.ytVideoId === videoId) {
-        pl.ytPlayer.seekTo(startSec, true);
+      if (sameVideo && pl.ytFresh) {
+        // 생성 시 이미 videoId로 로드됐다. onReady 직후의 seekTo는 아직 시작 전이거나 로딩 중이면 씹히므로,
+        // 현재 위치가 시작점과 1초 넘게 다르면(또는 아직 위치를 못 읽으면) startSeconds로 확실히 다시 시작한다.
+        pl.ytFresh = false;
+        const cur = plYtNow();
+        const atStart = isFinite(cur) && Math.abs(cur - startSec) <= PL_SEEK_TOL;
+        if (atStart) {
+          pl.ytPlayer.seekTo(startSec, true);
+          pl.ytPlayer.setPlaybackRate(pl.speed);
+          if (autoplay) { pl.ytPlayer.playVideo(); pl.playing = true; }
+          else { pl.ytPlayer.pauseVideo(); pl.playing = false; }
+        } else if (autoplay) {
+          pl.ytPlayer.loadVideoById({ videoId, startSeconds: startSec });
+          pl.ytPlayer.setPlaybackRate(pl.speed);
+          pl.playing = true;
+        } else {
+          pl.ytPlayer.cueVideoById({ videoId, startSeconds: startSec });
+          pl.ytPlayer.setPlaybackRate(pl.speed);
+          pl.playing = false;
+        }
+      } else if (sameVideo) {
+        // 같은 영상의 다른 클립: 시작점 부근이면 굳이 건드리지 않고, 다르면 이동 + 안전 재시도
+        const cur = plYtNow();
+        if (!isFinite(cur) || Math.abs(cur - startSec) > 0.3) {
+          pl.ytPlayer.seekTo(startSec, true);
+          pl.ytSeekGuard = { target: startSec, tries: 2 };
+        }
         pl.ytPlayer.setPlaybackRate(pl.speed);
         if (autoplay) { pl.ytPlayer.playVideo(); pl.playing = true; }
         else { pl.ytPlayer.pauseVideo(); pl.playing = false; }
       } else {
         pl.ytVideoId = videoId;
+        pl.ytFresh = false;
+        pl.ytSeekGuard = null;
         pl.ytPlayer.loadVideoById({ videoId, startSeconds: startSec });
         pl.ytPlayer.setPlaybackRate(pl.speed);
-        if (!autoplay) { pl.ytPlayer.pauseVideo(); pl.playing = false; }
-        else pl.playing = true;
+        if (autoplay) pl.playing = true;
+        else { pl.ytPlayer.pauseVideo(); pl.playing = false; }
       }
     } catch {}
     plSyncUI();
@@ -2099,10 +2155,16 @@
 
   function plOnYtReady() {
     pl.ytReady = true;
+    try { if (pl.ytPlayer) pl.ytPlayer.setPlaybackRate(pl.speed); } catch {}
     const p = pl.ytPending;
     pl.ytPending = null;
     if (!pl.open || pl.kind !== 'yt') return;
-    if (p) plApplyYtClip(p.videoId, p.startSec, p.autoplay);
+    if (p) {
+      plApplyYtClip(p.videoId, p.startSec, p.autoplay);
+    } else if (pl.ytFresh) {
+      const c = pl.clips[pl.idx];
+      if (c && c.videoId) plApplyYtClip(c.videoId, c.startSec, pl.playing);
+    }
   }
 
   function plOnYtState(e) {
@@ -2116,8 +2178,11 @@
     } else if (st === S.PAUSED || st === S.CUED) {
       pl.playing = false;
       plSyncUI();
+    } else if (st === S.BUFFERING) {
+      // 버퍼링은 재생/일시정지 '의도'가 바뀐 게 아니므로 pl.playing은 그대로 두고 라벨만 맞춘다
+      plSyncUI();
     } else if (st === S.ENDED) {
-      pl.playing = true;
+      pl.playing = false;
       plOnClipEnd();
     }
   }
@@ -2227,6 +2292,19 @@
       let t = null;
       try { t = pl.ytPlayer.getCurrentTime(); } catch {}
       if (typeof t !== 'number' || isNaN(t)) return;
+      // seekTo가 아직 반영되기 전(로딩 중)이면 시작점으로 한두 번 더 보정하고, 그동안 자동 전환은 보류
+      const g = pl.ytSeekGuard;
+      if (g) {
+        if (t < g.target - 0.5 || t > g.target + 2.5) {
+          if (g.tries > 0) {
+            g.tries--;
+            try { pl.ytPlayer.seekTo(g.target, true); } catch {}
+            if (g.tries === 0) pl.ytSeekGuard = null;
+            return;
+          }
+        }
+        pl.ytSeekGuard = null;
+      }
       if (t < endSec - 0.15) { pl.armed = true; return; }
       if (pl.armed && t >= endSec - 0.05) plOnClipEnd();
     } else if (pl.kind === 'local' && pl.playing) {
@@ -2313,7 +2391,7 @@
   function openPlaylist(unitKey) {
     const { targets } = buildLearningTargets();
     const t = targets.find(x => x.key === unitKey);
-    if (!t || t.kind !== 'group' || t.clips.length < 2) return;
+    if (!t || t.kind !== 'group' || t.clips.length < 1) return;
     if (pl.open) closePlaylist();
     if ($('previewBackdrop').classList.contains('open')) closePreview();
     pausePlayback();
@@ -2330,6 +2408,8 @@
     pl.error = false;
     pl.atEnd = false;
     pl.armed = false;
+    pl.ytSeekGuard = null;
+    pl.ytPending = null;
     pl.kind = 'missing';
     $('playlistBackdrop').classList.add('open');
     plStartTimer();
@@ -2352,6 +2432,8 @@
     pl.atEnd = false;
     pl.armed = false;
     pl.ytPending = null;
+    pl.ytFresh = false;
+    pl.ytSeekGuard = null;
     pl.clips = [];
     pl.idx = 0;
     pl.unitKey = null;
