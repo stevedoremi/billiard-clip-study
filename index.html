@@ -1,0 +1,1932 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>당구 클립 학습장</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%B1%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#0E6B4F">
+<style>
+  :root {
+    --ground: #F5F6F8;
+    --card: #FFFFFF;
+    --fill: #F0F2F5;
+    --text: #111318;
+    --quiet: #666D77;
+    --faint: #98A0AB;
+    --key: #0E6B4F;
+    --key-press: #0A523C;
+    --on-key: #FFFFFF;
+    --ink: #111318;
+    --on-ink: #FFFFFF;
+    --amber: #B54708;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --green: #067647;
+    --green-bg: rgba(16, 185, 129, 0.14);
+    --red: #D92D20;
+    --red-bg: rgba(217, 45, 32, 0.10);
+    --blue: #1D4ED8;
+    --blue-bg: rgba(29, 78, 216, 0.10);
+    --radius: 18px;
+    --radius-sm: 12px;
+    --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0E1013;
+      --card: #171A1F;
+      --fill: rgba(255, 255, 255, 0.08);
+      --text: #F2F4F7;
+      --quiet: #AEB5BF;
+      --faint: #737A86;
+      --key: #1FA97B;
+      --key-press: #178D65;
+      --on-key: #071A13;
+      --ink: #F2F4F7;
+      --on-ink: #111318;
+      --amber: #FBBF24;
+      --amber-bg: rgba(251, 191, 36, 0.16);
+      --green: #34D399;
+      --green-bg: rgba(52, 211, 153, 0.16);
+      --red: #FF6B5E;
+      --red-bg: rgba(255, 107, 94, 0.16);
+      --blue: #60A5FA;
+      --blue-bg: rgba(96, 165, 250, 0.16);
+      --shadow-float: 0 12px 34px rgba(0, 0, 0, 0.50);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 12px 14px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* Header + mode switcher */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--key);
+  }
+  .mode-tabs {
+    display: inline-flex;
+    background: var(--fill);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .mode-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    min-height: 36px;
+    padding: 0 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 140ms ease-out, color 140ms ease-out;
+  }
+  .mode-tab.active {
+    background: var(--card);
+    color: var(--text);
+  }
+
+  .view { display: none; flex-direction: column; gap: 12px; min-width: 0; }
+  .view.active { display: flex; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .source-row { display: flex; gap: 6px; align-items: center; }
+  .pill-btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--quiet);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill-btn:active { transform: scale(0.96); }
+  .pill-btn.active { background: var(--ink); color: var(--on-ink); }
+  .pill-btn.accent { background: var(--key); color: var(--on-key); }
+
+  .url-row { display: flex; gap: 8px; min-width: 0; }
+  input[type="text"],
+  input[type="url"],
+  input[type="search"],
+  select,
+  textarea {
+    appearance: none;
+    width: 100%;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    min-height: 44px;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--key); }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+
+  .btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--key); color: var(--on-key); }
+  .btn.ink { background: var(--ink); color: var(--on-ink); }
+  .btn.danger { background: var(--red-bg); color: var(--red); }
+
+  /* Player stage */
+  .player-shell {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #0B1210;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .player-shell video, .player-shell iframe, .player-shell #ytPlayerBox {
+    width: 100%; height: 100%; border: 0; display: block; background: #000;
+  }
+  .sim-stage {
+    width: 100%; height: 100%; padding: 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    color: #F4F6F5;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(31, 169, 123, 0.25), transparent 55%),
+      linear-gradient(145deg, #0D2620 0%, #091311 100%);
+  }
+  .sim-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.72); }
+  .sim-badge { background: rgba(255,255,255,0.14); color: #FFF; padding: 4px 9px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+  .sim-center { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .sim-clock { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .sim-hint { font-size: 12.5px; color: rgba(255,255,255,0.72); max-width: 300px; }
+  .sim-range-bar { position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+  .sim-range-sel { position: absolute; top: 0; bottom: 0; background: rgba(31,169,123,0.75); z-index: 2; }
+  .sim-range-cur { position: absolute; top: 0; bottom: 0; width: 3px; background: #FFF; z-index: 3; }
+
+  .scrubber { width: 100%; height: 28px; margin: 0; accent-color: var(--key); cursor: pointer; }
+  .clip-rail {
+    position: relative; width: 100%; height: 10px; border-radius: 999px;
+    background: var(--fill); overflow: hidden; margin-top: -4px;
+  }
+  .clip-rail-seg { position: absolute; top: 0; bottom: 0; border-radius: 999px; opacity: 0.8; cursor: pointer; }
+  .clip-rail-cur { position: absolute; top: 0; bottom: 0; background: var(--key); opacity: 0.4; }
+
+  .transport { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .transport-left { display: flex; align-items: center; gap: 6px; }
+  .t-time { font-size: 13px; font-weight: 600; color: var(--quiet); margin-left: 4px; }
+  .speed-strip { display: inline-flex; gap: 4px; }
+  .spd {
+    appearance: none; border: 0; background: var(--fill); color: var(--quiet);
+    font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 9px; border-radius: 8px; cursor: pointer;
+  }
+  .spd.active { background: var(--ink); color: var(--on-ink); }
+
+  .mark-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mark-col { display: flex; flex-direction: column; gap: 6px; }
+  .mark-btn {
+    appearance: none; border: 0; background: var(--fill); color: var(--text);
+    border-radius: 14px; min-height: 58px; padding: 8px 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .mark-btn:active { transform: scale(0.96); }
+  .mark-btn.set { background: var(--green-bg); color: var(--green); }
+  .mark-lbl { font-size: 12px; font-weight: 600; opacity: 0.85; }
+  .mark-val { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .nudge-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .nudge {
+    appearance: none; border: 0; background: var(--fill); color: var(--quiet);
+    font: inherit; font-size: 12.5px; font-weight: 600; min-height: 36px; border-radius: 10px; cursor: pointer;
+  }
+  .loop-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--fill); padding: 8px 10px 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 600;
+  }
+  .loop-bar span { color: var(--quiet); }
+  .loop-bar b { color: var(--text); }
+
+  .chip-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
+  .chip-strip::-webkit-scrollbar { display: none; }
+  .chip {
+    appearance: none; border: 0; background: var(--fill); color: var(--quiet);
+    min-height: 36px; padding: 0 12px; border-radius: 999px;
+    font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; flex: 0 0 auto;
+  }
+  .chip.active { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+
+  .save-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+
+  /* Capture per-video clip rows */
+  .v-clip-row {
+    background: var(--card); border-radius: 14px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+  }
+  .v-clip-row:active { transform: scale(0.985); }
+  .v-clip-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+  .v-clip-num { font-size: 12px; font-weight: 700; color: var(--quiet); width: 18px; flex: 0 0 auto; text-align: center; }
+  .v-clip-info { min-width: 0; flex: 1 1 auto; }
+  .v-clip-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-clip-sub { font-size: 12px; color: var(--quiet); }
+
+  /* Learn mode: Learning Units (1 clip OR grouped clips!) */
+  .stat-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .stat-nums { font-size: 14px; font-weight: 600; }
+  .stat-nums span { color: var(--quiet); font-weight: 500; margin-left: 6px; font-size: 13px; }
+  .stat-actions { display: flex; gap: 6px; }
+  .progress-track { width: 100%; height: 6px; background: var(--fill); border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--key); border-radius: 999px; transition: width 200ms ease-out; }
+
+  .unit-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 720px) { .unit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .unit-card {
+    background: var(--card); border-radius: var(--radius); padding: 14px;
+    display: flex; flex-direction: column; gap: 9px; cursor: pointer;
+    position: relative;
+    transition: transform 110ms ease-out, box-shadow 140ms ease-out;
+  }
+  .unit-card:active { transform: scale(0.985); }
+  .unit-card.playing { box-shadow: 0 0 0 2px var(--key); }
+  .unit-card.selected { box-shadow: 0 0 0 2px var(--ink); }
+
+  .unit-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .meta-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .check-dot {
+    width: 22px; height: 22px; border-radius: 999px;
+    border: 1.5px solid var(--quiet);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex: 0 0 auto;
+  }
+  .unit-card.selected .check-dot {
+    background: var(--ink); border-color: var(--ink); color: var(--on-ink);
+  }
+  .cat-dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; }
+  .cat-name { font-size: 12px; font-weight: 600; color: var(--quiet); }
+  .group-badge {
+    font-size: 11.5px; font-weight: 700;
+    color: var(--key); background: var(--green-bg);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .time-badge {
+    font-size: 12px; font-weight: 700;
+    background: var(--fill); color: var(--text);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .st-btn {
+    appearance: none; border: 0; min-height: 28px; padding: 0 9px;
+    border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .st-todo { background: var(--fill); color: var(--quiet); }
+  .st-ing { background: var(--amber-bg); color: var(--amber); }
+  .st-done { background: var(--green-bg); color: var(--green); }
+
+  .unit-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .unit-memo { font-size: 13px; color: var(--quiet); line-height: 1.45; }
+
+  /* Embedded clips inside a grouped learning unit */
+  .subclip-list { display: flex; flex-direction: column; gap: 5px; }
+  .subclip-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--fill); border-radius: 10px; padding: 8px 10px; font-size: 12.5px;
+  }
+  .subclip-pill .sc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .subclip-pill .sc-time { color: var(--quiet); flex: 0 0 auto; font-weight: 600; }
+  .subclip-pill.active-sub { box-shadow: inset 0 0 0 1.5px var(--key); }
+
+  .unit-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--quiet); }
+  .mini-acts { display: flex; gap: 4px; }
+  .mini-btn {
+    appearance: none; border: 0; background: var(--fill); color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 600; min-height: 34px; padding: 0 10px; border-radius: 9px; cursor: pointer;
+  }
+  .mini-btn.danger { background: var(--red-bg); color: var(--red); }
+
+  /* Floating bottom bars (either grouping bar OR playback dock) */
+  .dock {
+    position: fixed; left: 12px; right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: 936px; margin: 0 auto;
+    background: var(--ink); color: var(--on-ink);
+    border-radius: 18px; padding: 10px 12px;
+    box-shadow: var(--shadow-float);
+    display: none; align-items: center; justify-content: space-between; gap: 10px; z-index: 30;
+  }
+  .dock.open { display: flex; }
+  .dock-info { min-width: 0; flex: 1 1 auto; }
+  .dock-title { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dock-sub { font-size: 11.5px; opacity: 0.72; }
+  .dock-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+  .dock-btn {
+    appearance: none; border: 0; background: rgba(128,128,128,0.28); color: inherit;
+    font: inherit; font-size: 12.5px; font-weight: 600; min-height: 38px; padding: 0 11px; border-radius: 10px; cursor: pointer;
+  }
+  .dock-btn.go { background: var(--key); color: var(--on-key); }
+
+  .backup-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .backup-row .btn, .backup-row a.btn { flex: 1 1 130px; text-decoration: none; font-size: 13px; }
+  .section-label { font-size: 13px; font-weight: 600; color: var(--quiet); padding: 2px 4px 0; display: flex; justify-content: space-between; }
+
+  .toast {
+    position: fixed; left: 50%; top: 16px; transform: translateX(-50%) translateY(-16px);
+    background: var(--ink); color: var(--on-ink); padding: 9px 15px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity 150ms ease-out, transform 150ms ease-out; z-index: 60; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Sheets */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); z-index: 50;
+  }
+  .backdrop.open { display: flex; }
+  @media (min-width: 640px) { .backdrop { align-items: center; } }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 480px; max-height: 86vh; overflow-y: auto;
+    border-radius: 22px; padding: 18px; box-shadow: var(--shadow-float);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sheet h3 { margin: 0; font-size: 17px; }
+  .sheet label { display: block; font-size: 12px; font-weight: 600; color: var(--quiet); margin-bottom: 4px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .manage-clip-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--fill); padding: 9px 11px; border-radius: 12px; font-size: 13px;
+  }
+  .manage-clip-row .mc-txt { min-width: 0; flex: 1 1 auto; }
+  .manage-clip-row .mc-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .manage-clip-row .mc-sub { font-size: 11.5px; color: var(--quiet); }
+  .unit-top-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .clip-thumb {
+    width: 84px;
+    height: 48px;
+    border-radius: 9px;
+    background: #101916;
+    color: rgba(255,255,255,0.85);
+    flex: 0 0 auto;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .clip-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .clip-thumb-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.30);
+    color: #FFFFFF;
+    font-size: 16px;
+  }
+  .unit-body-col {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .preview-box {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    background: #0B1210;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+  }
+  .preview-box video, .preview-box iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #000;
+  }
+  .preview-fallback {
+    padding: 16px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(255,255,255,0.82);
+    line-height: 1.5;
+  }
+  #ytHost { position: relative; }
+  .yt-loading {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px;
+    background: #050807; color: rgba(255,255,255,0.82); font-size: 13px; font-weight: 600;
+    pointer-events: none;
+  }
+  .pv-memo-label { font-size: 12px; font-weight: 700; color: var(--quiet); margin: 0 2px 4px; }
+  .pv-memo {
+    background: var(--fill); padding: 12px 14px; border-radius: 12px;
+    font-size: 16px; line-height: 1.55; font-weight: 500; color: var(--text);
+    white-space: pre-wrap; min-height: 56px; max-height: 30vh; overflow-y: auto;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>당구 클립 학습장</span>
+    </div>
+    <div class="mode-tabs" role="tablist">
+      <button type="button" class="mode-tab active" data-tab="capture" role="tab">찍기</button>
+      <button type="button" class="mode-tab" data-tab="learn" role="tab">학습 (<span id="tabCount">0</span>)</button>
+    </div>
+  </header>
+
+  <!-- ================= VIEW 1: CAPTURE ================= -->
+  <section class="view active" id="viewCapture">
+    <div class="card">
+      <div class="source-row">
+        <button type="button" class="pill-btn active" data-src="yt">유튜브 링크</button>
+        <button type="button" class="pill-btn" data-src="local">로컬 영상 (mp4)</button>
+      </div>
+      <div id="ytInputRow" class="url-row">
+        <input type="url" id="ytUrl" placeholder="유튜브 링크 붙여넣기">
+        <button type="button" class="btn ink" id="ytLoadBtn">불러오기</button>
+      </div>
+      <div id="localInputRow" class="url-row hidden">
+        <label class="btn ink" style="flex:1 1 auto; margin:0;">
+          내 영상 파일 선택 (완전 오프라인)
+          <input type="file" id="localFile" accept="video/*" class="hidden">
+        </label>
+      </div>
+
+      <div class="player-shell">
+        <div id="ytHost" class="hidden" style="width:100%;height:100%;"><div id="ytPlayerBox"></div><div id="ytLoading" class="yt-loading hidden">유튜브 플레이어 준비 중…</div></div>
+        <video id="localVideo" playsinline controls class="hidden"></video>
+        <div id="simStage" class="sim-stage">
+          <div class="sim-top">
+            <span id="simVideoName">UI 미리보기 영상</span>
+            <span class="sim-badge" id="simBadge">미리보기 · 타이머</span>
+          </div>
+          <div class="sim-center">
+            <div class="sim-clock" id="simClock">00:00</div>
+            <div class="sim-hint" id="simHint">유튜브 링크를 붙여넣고 [불러오기]를 누르거나, 로컬 영상 파일을 고르면 이 자리에서 바로 재생돼요.</div>
+          </div>
+          <div class="sim-range-bar">
+            <div class="sim-range-sel" id="simSel" style="left:0%;width:0%"></div>
+            <div class="sim-range-cur" id="simCur" style="left:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <input type="range" class="scrubber" id="scrubber" min="0" max="600" step="0.5" value="0">
+      <div class="clip-rail" id="clipRail" title="이 영상에서 이미 추출한 클립 구간들"></div>
+
+      <div class="transport">
+        <div class="transport-left">
+          <button type="button" class="btn" id="rewBtn">-3초</button>
+          <button type="button" class="btn ink" id="playBtn">재생</button>
+          <button type="button" class="btn" id="fwdBtn">+3초</button>
+          <span class="t-time" id="curTimeLabel">00:00</span>
+        </div>
+        <div class="speed-strip">
+          <button type="button" class="spd" data-spd="0.5">0.5x</button>
+          <button type="button" class="spd" data-spd="0.75">0.75x</button>
+          <button type="button" class="spd active" data-spd="1">1x</button>
+        </div>
+      </div>
+
+      <div class="mark-grid">
+        <div class="mark-col">
+          <button type="button" class="mark-btn" id="markStartBtn">
+            <span class="mark-lbl">시작 찍기</span>
+            <span class="mark-val" id="markStartVal">--:--</span>
+          </button>
+          <div class="nudge-row">
+            <button type="button" class="nudge" data-nudge="start:-1">-1초</button>
+            <button type="button" class="nudge" data-nudge="start:1">+1초</button>
+          </div>
+        </div>
+        <div class="mark-col">
+          <button type="button" class="mark-btn" id="markEndBtn">
+            <span class="mark-lbl">끝 찍기</span>
+            <span class="mark-val" id="markEndVal">--:--</span>
+          </button>
+          <div class="nudge-row">
+            <button type="button" class="nudge" data-nudge="end:-1">-1초</button>
+            <button type="button" class="nudge" data-nudge="end:1">+1초</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="loop-bar">
+        <span id="rangeSummary">구간: <b>아직 미지정</b></span>
+        <button type="button" class="pill-btn" id="loopPreviewBtn">구간 반복</button>
+      </div>
+    </div>
+
+    <!-- Quick save (with optional instant assign to a learning unit!) -->
+    <div class="card">
+      <div class="chip-strip" id="capCatChips"></div>
+      <input type="text" id="capTitle" placeholder="클립 제목 (비워 두면 태그 + 구간으로 자동 저장)">
+      <div class="save-row">
+        <input type="text" id="capMemo" placeholder="두께·당점·한 줄 메모">
+        <button type="button" class="btn primary" id="saveClipBtn">클립 저장</button>
+      </div>
+      <select id="capTargetUnit" aria-label="소속 학습단위 선택">
+        <option value="">개별 학습대상으로 저장 (나중에 묶기 가능)</option>
+      </select>
+    </div>
+
+    <div class="section-label">
+      <span id="thisVideoLabel">이 영상의 클립 (0개)</span>
+      <span id="recentMore" style="cursor:pointer;">학습 탭 전체 보기 →</span>
+    </div>
+    <div id="recentList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </section>
+
+  <!-- ================= VIEW 2: LEARN ================= -->
+  <section class="view" id="viewLearn">
+    <div class="card">
+      <div class="stat-row">
+        <div class="stat-nums"><b id="stTotal">0</b>학습대상 <span id="stBreak">클립 0 · 마스터 0</span></div>
+        <div class="stat-actions">
+          <button type="button" class="pill-btn" id="groupModeBtn">클립 묶기</button>
+          <button type="button" class="pill-btn" id="randomBtn">랜덤 복습</button>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="stBar" style="width:0%"></div></div>
+      <input type="search" id="searchInput" placeholder="학습대상, 클립 제목, 메모 검색">
+      <div class="chip-strip" id="learnCatChips"></div>
+      <div class="chip-strip" id="learnStChips"></div>
+    </div>
+
+    <div id="learnList" class="unit-grid"></div>
+
+    <div class="card">
+      <div class="section-label" style="padding:0;">오프라인 데이터 백업</div>
+      <div class="backup-row">
+        <a class="btn" id="exportBtn" download="billiard-clips.json">JSON 백업 저장</a>
+        <label class="btn" style="margin:0;">
+          JSON 불러오기
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </label>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Grouping action bar (appears in group select mode) -->
+<div class="dock" id="groupDock">
+  <div class="dock-info">
+    <div class="dock-title" id="gDockCount">0개 선택됨</div>
+    <div class="dock-sub">묶을 학습대상(클립)을 탭해 고르세요</div>
+  </div>
+  <div class="dock-btns">
+    <button type="button" class="dock-btn" id="gCancelBtn">취소</button>
+    <button type="button" class="dock-btn go" id="gConfirmBtn">하나로 묶기</button>
+  </div>
+</div>
+
+<!-- Playback dock (Learn mode) -->
+<div class="dock" id="loopDock">
+  <div class="dock-info">
+    <div class="dock-title" id="dockTitle">-</div>
+    <div class="dock-sub" id="dockSub">00:00 ~ 00:00</div>
+  </div>
+  <div class="dock-btns">
+    <button type="button" class="dock-btn" id="dockPrev">이전</button>
+    <button type="button" class="dock-btn go" id="dockOpen">영상 보기</button>
+    <button type="button" class="dock-btn" id="dockNext">다음</button>
+  </div>
+</div>
+
+<!-- Create / Edit Group (Learning Unit) Sheet -->
+<div class="backdrop" id="groupBackdrop">
+  <div class="sheet">
+    <h3 id="grpSheetTitle">학습단위로 묶기</h3>
+    <div>
+      <label for="gTitle">학습대상 이름 *</label>
+      <input type="text" id="gTitle" placeholder="예: 짧은 각 뒤돌리기 모음">
+    </div>
+    <div class="row-2">
+      <div>
+        <label for="gCat">샷 분류</label>
+        <select id="gCat"></select>
+      </div>
+      <div>
+        <label for="gStatus">학습 상태</label>
+        <select id="gStatus">
+          <option value="todo">미학습</option>
+          <option value="ing">연습 중</option>
+          <option value="done">마스터</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label for="gMemo">공통 핵심 메모</label>
+      <input type="text" id="gMemo" placeholder="예: 전부 두께 1/3 · 하단 2팁 패턴">
+    </div>
+    <div id="gClipsWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+      <label>포함된 클립 (순서대로 학습)</label>
+      <div id="gClipsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+    <div class="row-2" style="margin-top:4px;">
+      <button type="button" class="btn" id="gSheetCancel">취소</button>
+      <button type="button" class="btn primary" id="gSheetSave">저장</button>
+    </div>
+    <button type="button" class="btn danger hidden" id="gUngroupBtn">묶음 풀기 (개별 클립으로 분리)</button>
+  </div>
+</div>
+
+<!-- Edit Single Clip Sheet -->
+<div class="backdrop" id="editBackdrop">
+  <div class="sheet">
+    <h3>클립 수정</h3>
+    <div>
+      <label for="eTitle">제목</label>
+      <input type="text" id="eTitle">
+    </div>
+    <div class="row-2">
+      <div>
+        <label for="eCat">샷 분류</label>
+        <select id="eCat"></select>
+      </div>
+      <div>
+        <label for="eStatus">학습 상태</label>
+        <select id="eStatus">
+          <option value="todo">미학습</option>
+          <option value="ing">연습 중</option>
+          <option value="done">마스터</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label for="eMemo">메모</label>
+      <input type="text" id="eMemo">
+    </div>
+    <div class="row-2" style="margin-top:4px;">
+      <button type="button" class="btn" id="eCancel">취소</button>
+      <button type="button" class="btn primary" id="eSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Instant Preview Modal (stays inside group mode!) -->
+<div class="backdrop" id="previewBackdrop">
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h3 id="pvTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">클립 미리보기</h3>
+      <button type="button" class="mini-btn" id="pvClose">닫기</button>
+    </div>
+    <div class="preview-box" id="pvBox"></div>
+    <div id="pvMeta" style="font-size:12.5px;color:var(--quiet);"></div>
+    <div id="pvMemoWrap" class="hidden">
+      <div class="pv-memo-label">내가 적은 메모</div>
+      <div id="pvMemo" class="pv-memo"></div>
+    </div>
+    <button type="button" class="btn primary hidden" id="pvToggleSelect">묶음 선택에 넣기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const CLIP_PREFIX = 'clip:';
+  const UNIT_PREFIX = 'unit:';
+  const CATS = [
+    { id: 'back', label: '뒤돌리기', color: '#2563EB' },
+    { id: 'front', label: '앞돌리기', color: '#0D9488' },
+    { id: 'side', label: '옆돌리기', color: '#7C3AED' },
+    { id: 'bank', label: '비껴치기', color: '#EA580C' },
+    { id: 'round', label: '대회전', color: '#DB2777' },
+    { id: 'double', label: '세워치기', color: '#4F46E5' },
+    { id: 'tip', label: '두께·당점', color: '#059669' },
+    { id: 'etc', label: '기타', color: '#64748B' }
+  ];
+  const ST_LABEL = { todo: '미학습', ing: '연습 중', done: '마스터' };
+  const ST_CLS = { todo: 'st-todo', ing: 'st-ing', done: 'st-done' };
+  const ST_NEXT = { todo: 'ing', ing: 'done', done: 'todo' };
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const catOf = id => CATS.find(c => c.id === id) || CATS[CATS.length - 1];
+
+  function fmt(sec) {
+    if (sec === null || sec === undefined || isNaN(sec)) return '--:--';
+    sec = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // Storage helpers (key per item!)
+  function readAllByPrefix(prefix) {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(prefix)) continue;
+      try {
+        const o = JSON.parse(localStorage.getItem(k));
+        if (o && typeof o === 'object') { o.id = o.id || k.slice(prefix.length); out.push(o); }
+      } catch {}
+    }
+    return out;
+  }
+  const loadClips = () => readAllByPrefix(CLIP_PREFIX).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const loadUnits = () => readAllByPrefix(UNIT_PREFIX).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const getClip = id => { try { return JSON.parse(localStorage.getItem(CLIP_PREFIX + id)); } catch { return null; } };
+  const getUnit = id => { try { return JSON.parse(localStorage.getItem(UNIT_PREFIX + id)); } catch { return null; } };
+  const saveClipObj = o => localStorage.setItem(CLIP_PREFIX + o.id, JSON.stringify(o));
+  const saveUnitObj = o => localStorage.setItem(UNIT_PREFIX + o.id, JSON.stringify(o));
+  const deleteClipObj = id => localStorage.removeItem(CLIP_PREFIX + id);
+  const deleteUnitObj = id => localStorage.removeItem(UNIT_PREFIX + id);
+
+  // Build unified list of Learning Targets (either a grouped Unit OR an ungrouped single Clip!)
+  function buildLearningTargets() {
+    const clips = loadClips();
+    const clipMap = new Map(clips.map(c => [c.id, c]));
+    const units = loadUnits();
+    const groupedClipIds = new Set();
+    const targets = [];
+
+    units.forEach(u => {
+      const validIds = (u.clipIds || []).filter(id => clipMap.has(id));
+      if (validIds.length === 0) return;
+      validIds.forEach(id => groupedClipIds.add(id));
+      targets.push({
+        kind: 'group',
+        key: `unit:${u.id}`,
+        id: u.id,
+        title: u.title,
+        cat: u.cat || 'back',
+        status: u.status || 'todo',
+        memo: u.memo || '',
+        clips: validIds.map(id => clipMap.get(id)),
+        createdAt: u.createdAt || 0
+      });
+    });
+
+    clips.forEach(c => {
+      if (groupedClipIds.has(c.id)) return;
+      targets.push({
+        kind: 'single',
+        key: `clip:${c.id}`,
+        id: c.id,
+        title: c.title,
+        cat: c.cat || 'back',
+        status: c.status || 'todo',
+        memo: c.memo || '',
+        clips: [c],
+        createdAt: c.createdAt || 0
+      });
+    });
+
+    targets.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return { targets, clips, units };
+  }
+
+  // Player state
+  let playerMode = 'sim', sourceKind = 'yt';
+  let currentVideoId = '', currentVideoName = 'UI 미리보기 영상', currentUrl = '';
+  let curSec = 0, duration = 600, isPlaying = false, speed = 1, loopOn = false;
+  let simTimer = null, ytPlayer = null, ytReady = false, ytPoll = null;
+  let pendingYtId = '', ytQueue = null, ytApiPromise = null;
+  const localUrlByName = new Map(); // 이번 세션에서 연 로컬 영상 파일 이름 -> object URL
+  let markStart = null, markEnd = null, markThumb = '', capCat = 'back';
+
+  // Learn & group state
+  let learnCat = 'all', learnSt = 'all', learnQ = '';
+  let groupMode = false;
+  let selectedKeys = new Set(); // contains 'clip:...' or 'unit:...'
+  let activeUnitKey = null;
+  let activeClipIdx = 0;
+  let pendingDelKey = null;
+  let editingClipId = null;
+  let editingUnitId = null; // null when creating new group
+
+  function parseYT(raw) {
+    try {
+      const u = new URL(raw.startsWith('http') ? raw : 'https://' + raw);
+      let id = '';
+      if (u.hostname.includes('youtu.be')) id = u.pathname.replace('/', '').split('/')[0];
+      else if (u.hostname.includes('youtube.com')) {
+        if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+        else if (/^\/(shorts|live|embed)\//.test(u.pathname)) id = u.pathname.split('/')[2] || '';
+      }
+      return id.replace(/[^A-Za-z0-9_-]/g, '');
+    } catch { return ''; }
+  }
+
+  // ---------- YouTube IFrame API (load-timing safe + pending queue) ----------
+  function loadYTApi() {
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve, reject) => {
+      if (window.YT && window.YT.Player) { resolve(window.YT); return; }
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof prev === 'function') { try { prev(); } catch {} }
+        resolve(window.YT);
+      };
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      tag.setAttribute('data-yt-api', '1');
+      tag.onerror = () => { tag.remove(); ytApiPromise = null; reject(new Error('YouTube API load failed')); };
+      document.head.appendChild(tag);
+    });
+    return ytApiPromise;
+  }
+  if (location.protocol === 'http:' || location.protocol === 'https:') loadYTApi().catch(() => {});
+
+  function ytShowLoading(on) {
+    const el = $('ytLoading');
+    if (el) el.classList.toggle('hidden', !on);
+  }
+
+  function ytLoadVideo(videoId, opts = {}) {
+    const startSec = Math.max(0, Number(opts.startSec) || 0);
+    const autoplay = !!opts.autoplay;
+    pendingYtId = videoId;                 // API/플레이어가 준비되기 전에 누른 링크는 여기에 보관
+    ytQueue = { videoId, startSec, autoplay };
+    showStage('yt');
+    ytShowLoading(!ytReady);
+    loadYTApi().then(YT => {
+      if (playerMode !== 'yt') { ytShowLoading(false); return; }
+      if (!ytPlayer) {
+        ytPlayer = new YT.Player('ytPlayerBox', {
+          width: '100%', height: '100%',
+          videoId: ytQueue ? ytQueue.videoId : pendingYtId,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+          events: { onReady: onYtReady, onStateChange: onYtStateChange, onError: onYtError }
+        });
+      } else if (ytReady) {
+        applyYtQueue();
+      }
+    }).catch(() => {
+      ytShowLoading(false);
+      toast('유튜브 플레이어를 불러오지 못했어요. 네트워크를 확인해 주세요.');
+    });
+  }
+
+  function applyYtQueue() {
+    if (!ytReady || !ytPlayer || !ytQueue) return;
+    const q = ytQueue; ytQueue = null; pendingYtId = '';
+    curSec = q.startSec;
+    try {
+      if (q.autoplay) {
+        ytPlayer.loadVideoById({ videoId: q.videoId, startSeconds: q.startSec });
+        isPlaying = true;
+      } else {
+        ytPlayer.cueVideoById({ videoId: q.videoId, startSeconds: q.startSec });
+        isPlaying = false;
+      }
+    } catch {}
+    try { ytPlayer.setPlaybackRate(speed); } catch {}
+    $('playBtn').textContent = isPlaying ? '일시정지' : '재생';
+    syncUI();
+  }
+
+  function onYtReady() {
+    ytReady = true;
+    ytShowLoading(false);
+    applyYtQueue();
+    startYtPoll();
+  }
+
+  function onYtStateChange(e) {
+    const S = (window.YT && window.YT.PlayerState) || {};
+    const st = e.data;
+    if (st === S.PLAYING) { isPlaying = true; $('playBtn').textContent = '일시정지'; }
+    else if (st === S.PAUSED || st === S.CUED) { isPlaying = false; $('playBtn').textContent = '재생'; }
+    else if (st === S.ENDED) {
+      isPlaying = false; $('playBtn').textContent = '재생';
+      if (loopOn && markStart !== null && markEnd !== null) {
+        try {
+          ytPlayer.seekTo(markStart, true); ytPlayer.playVideo();
+          isPlaying = true; $('playBtn').textContent = '일시정지';
+        } catch {}
+      }
+    }
+    try {
+      const d = ytPlayer.getDuration();
+      if (d && isFinite(d) && d > 0) { duration = d; syncUI(); }
+    } catch {}
+  }
+
+  function onYtError(e) {
+    ytShowLoading(false);
+    const code = e && e.data;
+    const msg = (code === 101 || code === 150) ? '이 영상은 외부 사이트 재생이 막혀 있어요. YouTube에서 직접 재생해 주세요.'
+      : code === 100 ? '영상을 찾을 수 없어요. 삭제되었거나 비공개 영상이에요.'
+      : code === 2 ? '유튜브 링크가 올바르지 않아요.'
+      : '유튜브 영상을 재생할 수 없어요.';
+    toast(msg);
+  }
+
+  function startYtPoll() {
+    if (ytPoll) return;
+    ytPoll = setInterval(() => {
+      if (playerMode !== 'yt' || !ytReady || !ytPlayer) return;
+      let t = null, d = 0;
+      try { t = ytPlayer.getCurrentTime(); d = ytPlayer.getDuration(); } catch {}
+      if (typeof t === 'number' && !isNaN(t)) curSec = t;
+      if (d && isFinite(d) && d > 0) duration = d;
+      if (loopOn && markStart !== null && markEnd !== null && curSec >= markEnd) {
+        try { ytPlayer.seekTo(markStart, true); } catch {}
+      }
+      syncUI();
+    }, 250);
+  }
+
+  // 이미 열린 유튜브 영상 안에서만 이동 (찍기 탭에 같은 영상이 열려 있을 때)
+  function ytGoto(startSec, autoplay) {
+    if (!(ytReady && ytPlayer)) return false;
+    try {
+      ytPlayer.seekTo(Math.max(0, startSec || 0), true);
+      if (autoplay) { ytPlayer.setPlaybackRate(speed); ytPlayer.playVideo(); isPlaying = true; }
+      else { ytPlayer.pauseVideo(); isPlaying = false; }
+    } catch { return false; }
+    curSec = Math.max(0, startSec || 0);
+    $('playBtn').textContent = isPlaying ? '일시정지' : '재생';
+    syncUI();
+    return true;
+  }
+
+  function showStage(mode) {
+    playerMode = mode;
+    $('simStage').classList.toggle('hidden', mode !== 'sim');
+    $('localVideo').classList.toggle('hidden', mode !== 'local');
+    $('ytHost').classList.toggle('hidden', mode !== 'yt');
+  }
+  function stopAll() {
+    isPlaying = false;
+    clearInterval(simTimer);
+    try { $('localVideo').pause(); } catch {}
+    if (ytReady && ytPlayer && ytPlayer.pauseVideo) { try { ytPlayer.pauseVideo(); } catch {} }
+    $('playBtn').textContent = '재생';
+  }
+  function pausePlayback() {
+    if (!isPlaying) return;
+    if (playerMode === 'local') { try { $('localVideo').pause(); } catch {} }
+    else if (playerMode === 'yt' && ytReady && ytPlayer) { try { ytPlayer.pauseVideo(); } catch {} }
+    else clearInterval(simTimer);
+    isPlaying = false;
+    $('playBtn').textContent = '재생';
+  }
+  function getTimeNow() {
+    if (playerMode === 'local') return $('localVideo').currentTime || 0;
+    if (playerMode === 'yt' && ytReady && ytPlayer) { try { return ytPlayer.getCurrentTime() || 0; } catch {} }
+    return curSec;
+  }
+  function seekTo(sec) {
+    sec = Math.max(0, Math.min(duration || 600, sec));
+    curSec = sec;
+    if (playerMode === 'local') { try { $('localVideo').currentTime = sec; } catch {} }
+    if (playerMode === 'yt' && ytReady && ytPlayer) { try { ytPlayer.seekTo(sec, true); } catch {} }
+    syncUI();
+  }
+  function togglePlay() {
+    if (playerMode === 'local') {
+      const v = $('localVideo');
+      if (!v.getAttribute('src')) { toast('먼저 로컬 영상 파일을 선택해 주세요.'); return; }
+      if (v.paused) { v.playbackRate = speed; v.play().catch(()=>{}); isPlaying = true; }
+      else { v.pause(); isPlaying = false; }
+      $('playBtn').textContent = isPlaying ? '일시정지' : '재생';
+      return;
+    }
+    if (playerMode === 'yt') {
+      if (!(ytReady && ytPlayer)) { toast('유튜브 플레이어를 준비하는 중이에요…'); return; }
+      try {
+        if (isPlaying) { ytPlayer.pauseVideo(); isPlaying = false; }
+        else { ytPlayer.setPlaybackRate(speed); ytPlayer.playVideo(); isPlaying = true; }
+      } catch {}
+      $('playBtn').textContent = isPlaying ? '일시정지' : '재생';
+      return;
+    }
+    isPlaying = !isPlaying;
+    $('playBtn').textContent = isPlaying ? '일시정지' : '재생';
+    clearInterval(simTimer);
+    if (isPlaying) {
+      simTimer = setInterval(() => {
+        curSec += 0.2 * speed;
+        if (loopOn && markStart !== null && markEnd !== null && curSec >= markEnd) curSec = markStart;
+        else if (curSec >= duration) curSec = 0;
+        syncUI();
+      }, 200);
+    }
+  }
+
+  function thisVideoKey() { return currentVideoId ? `yt:${currentVideoId}` : `name:${currentVideoName}`; }
+  function clipsOfCurrentVideo() {
+    const k = thisVideoKey();
+    return loadClips()
+      .filter(c => (c.videoId ? `yt:${c.videoId}` : `name:${c.videoTitle || ''}`) === k)
+      .sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
+  }
+
+  let clipRailSig = '';
+  function renderClipRail() {
+    const items = clipsOfCurrentVideo();
+    const d = Math.max(1, duration || 600);
+    const sig = [thisVideoKey(), Math.round(d), markStart, markEnd,
+      items.map(c => `${c.id}:${c.cat}:${c.startSec}:${c.endSec}`).join(',')].join('|');
+    if (sig === clipRailSig) return;
+    clipRailSig = sig;
+    let html = items.map(c => {
+      const s = Math.max(0, c.startSec || 0);
+      const e = Math.max(s + 2, c.endSec || s + 10);
+      const left = Math.min(100, (s / d) * 100);
+      const width = Math.max(1.5, Math.min(100 - left, ((e - s) / d) * 100));
+      return `<div class="clip-rail-seg" style="left:${left}%;width:${width}%;background:${catOf(c.cat).color}" data-jump="${esc(c.id)}"></div>`;
+    }).join('');
+    if (markStart !== null && markEnd !== null && markEnd > markStart) {
+      const left = Math.min(100, (markStart / d) * 100);
+      const width = Math.max(1, Math.min(100 - left, ((markEnd - markStart) / d) * 100));
+      html += `<div class="clip-rail-cur" style="left:${left}%;width:${width}%"></div>`;
+    }
+    $('clipRail').innerHTML = html;
+  }
+
+  let scrubHeld = false;
+  function syncUI() {
+    const pct = duration > 0 ? (curSec / duration) * 100 : 0;
+    $('scrubber').max = Math.max(10, Math.floor(duration));
+    if (!scrubHeld) $('scrubber').value = curSec;
+    $('curTimeLabel').textContent = fmt(curSec);
+    $('simClock').textContent = fmt(curSec);
+    $('simCur').style.left = `${Math.min(100, Math.max(0, pct))}%`;
+    $('simVideoName').textContent = currentVideoName;
+    if (markStart !== null && markEnd !== null && markEnd > markStart && duration > 0) {
+      $('simSel').style.left = `${(markStart / duration) * 100}%`;
+      $('simSel').style.width = `${((markEnd - markStart) / duration) * 100}%`;
+    } else $('simSel').style.width = '0%';
+    $('markStartVal').textContent = fmt(markStart);
+    $('markEndVal').textContent = fmt(markEnd);
+    $('markStartBtn').classList.toggle('set', markStart !== null);
+    $('markEndBtn').classList.toggle('set', markEnd !== null);
+    $('rangeSummary').innerHTML = (markStart !== null && markEnd !== null && markEnd >= markStart)
+      ? `구간: <b>${fmt(markStart)} ~ ${fmt(markEnd)} (${Math.round(markEnd - markStart)}초)</b>`
+      : (markStart !== null ? `구간: <b>${fmt(markStart)} ~ 끝 찍기 대기</b>` : '구간: <b>아직 미지정</b>');
+    $('loopPreviewBtn').classList.toggle('active', loopOn);
+    $('loopPreviewBtn').textContent = loopOn ? '반복 중' : '구간 반복';
+    renderClipRail();
+  }
+
+  // Source switches
+  function syncSourceUI() {
+    document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('active', b.dataset.src === sourceKind));
+    $('ytInputRow').classList.toggle('hidden', sourceKind !== 'yt');
+    $('localInputRow').classList.toggle('hidden', sourceKind !== 'local');
+  }
+  document.querySelectorAll('[data-src]').forEach(btn => {
+    btn.onclick = () => { sourceKind = btn.dataset.src; syncSourceUI(); };
+  });
+
+  function loadYtLink(raw, opts = {}) {
+    const id = parseYT(raw);
+    if (!id) { toast('유튜브 링크를 확인해 주세요.'); return false; }
+    stopAll();
+    currentVideoId = id; currentUrl = raw; currentVideoName = `YouTube · ${id}`;
+    curSec = 0; duration = 0;
+    markStart = null; markEnd = null; markThumb = ''; loopOn = false;
+    sourceKind = 'yt'; syncSourceUI();
+    ytLoadVideo(id, { startSec: 0, autoplay: !!opts.autoplay });
+    toast(ytReady ? '유튜브 영상을 불러왔어요.' : '유튜브 플레이어를 준비하는 중이에요…');
+    syncUI(); renderAll();
+    return true;
+  }
+  $('ytLoadBtn').onclick = () => { loadYtLink($('ytUrl').value.trim()); };
+  $('ytUrl').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('ytLoadBtn').click(); }
+  });
+
+  function loadLocalSource(name, url, opts = {}) {
+    stopAll();
+    const v = $('localVideo');
+    currentUrl = ''; currentVideoId = ''; currentVideoName = name;
+    sourceKind = 'local'; syncSourceUI();
+    showStage('local');
+    curSec = opts.startSec || 0; duration = 0;
+    v.src = url;
+    v.onloadedmetadata = () => {
+      duration = v.duration || 60;
+      try { v.currentTime = opts.startSec || 0; } catch {}
+      curSec = opts.startSec || 0;
+      if (opts.autoplay) { v.playbackRate = speed; v.play().catch(()=>{}); }
+      syncUI(); renderAll();
+    };
+  }
+  const localVideoEl = $('localVideo');
+  localVideoEl.ontimeupdate = () => {
+    curSec = localVideoEl.currentTime;
+    if (loopOn && markStart !== null && markEnd !== null && curSec >= markEnd) {
+      try { localVideoEl.currentTime = markStart; } catch {}
+    }
+    syncUI();
+  };
+  localVideoEl.onplay = () => { isPlaying = true; $('playBtn').textContent = '일시정지'; };
+  localVideoEl.onpause = () => { isPlaying = false; $('playBtn').textContent = '재생'; };
+
+  $('localFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const name = file.name.replace(/\.[^.]+$/, '');
+    const old = localUrlByName.get(name);
+    if (old) URL.revokeObjectURL(old);
+    const url = URL.createObjectURL(file);
+    localUrlByName.set(name, url);
+    markStart = null; markEnd = null; markThumb = ''; loopOn = false;
+    loadLocalSource(name, url, { startSec: 0, autoplay: false });
+    syncUI(); renderAll();
+    toast('로컬 영상 불러오기 완료!');
+    e.target.value = '';
+  });
+
+  // Transport
+  $('playBtn').onclick = togglePlay;
+  $('rewBtn').onclick = () => seekTo(getTimeNow() - 3);
+  $('fwdBtn').onclick = () => seekTo(getTimeNow() + 3);
+  $('scrubber').addEventListener('input', e => seekTo(parseFloat(e.target.value)));
+  $('scrubber').addEventListener('pointerdown', () => { scrubHeld = true; });
+  ['pointerup', 'pointercancel', 'touchend'].forEach(ev => $('scrubber').addEventListener(ev, () => { scrubHeld = false; }));
+  document.querySelectorAll('.spd').forEach(btn => {
+    btn.onclick = () => {
+      speed = parseFloat(btn.dataset.spd);
+      document.querySelectorAll('.spd').forEach(b => b.classList.toggle('active', b === btn));
+      if (playerMode === 'local') $('localVideo').playbackRate = speed;
+      if (playerMode === 'yt' && ytReady && ytPlayer) { try { ytPlayer.setPlaybackRate(speed); } catch {} }
+      toast(`배속 ${speed}x`);
+    };
+  });
+  function captureFrameThumb() {
+    if (playerMode === 'local') {
+      try {
+        const v = $('localVideo');
+        if (!v.videoWidth) return '';
+        const cv = document.createElement('canvas');
+        cv.width = 240;
+        cv.height = Math.round(240 * (v.videoHeight / v.videoWidth));
+        cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+        return cv.toDataURL('image/jpeg', 0.72);
+      } catch { return ''; }
+    }
+    if (currentVideoId) return `https://i.ytimg.com/vi/${currentVideoId}/mqdefault.jpg`;
+    return '';
+  }
+
+  $('markStartBtn').onclick = () => {
+    markStart = Math.floor(getTimeNow());
+    markThumb = captureFrameThumb();
+    if (markEnd !== null && markEnd < markStart) markEnd = null;
+    syncUI(); toast(`시작: ${fmt(markStart)}`);
+  };
+  $('markEndBtn').onclick = () => {
+    const t = Math.floor(getTimeNow());
+    if (markStart !== null && t < markStart) { toast('끝 시간은 시작보다 뒤여야 해요.'); return; }
+    markEnd = t; syncUI(); toast(`끝: ${fmt(markEnd)}`);
+  };
+  document.querySelectorAll('[data-nudge]').forEach(btn => {
+    btn.onclick = () => {
+      const [w, d] = btn.dataset.nudge.split(':');
+      const delta = parseInt(d, 10);
+      if (w === 'start') {
+        markStart = Math.max(0, (markStart ?? Math.floor(getTimeNow())) + delta);
+        if (markEnd !== null && markEnd < markStart) markEnd = markStart;
+        seekTo(markStart);
+      } else {
+        markEnd = Math.max(markStart ?? 0, (markEnd ?? Math.floor(getTimeNow())) + delta);
+        seekTo(markEnd);
+      }
+      syncUI();
+    };
+  });
+  $('loopPreviewBtn').onclick = () => {
+    if (markStart === null || markEnd === null) { toast('시작과 끝을 먼저 찍어 주세요.'); return; }
+    loopOn = !loopOn;
+    if (loopOn) { seekTo(markStart); if (!isPlaying) togglePlay(); }
+    syncUI();
+  };
+
+  function renderCapCats() {
+    $('capCatChips').innerHTML = CATS.map(c =>
+      `<button type="button" class="chip${capCat === c.id ? ' active' : ''}" data-ccat="${c.id}">${esc(c.label)}</button>`
+    ).join('');
+  }
+  $('capCatChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-ccat]');
+    if (!b) return;
+    capCat = b.dataset.ccat; renderCapCats();
+  });
+
+  function renderUnitSelect() {
+    const sel = $('capTargetUnit');
+    const keep = sel.value;
+    const units = loadUnits();
+    sel.innerHTML = `<option value="">개별 학습대상으로 저장 (나중에 묶기 가능)</option>` +
+      units.map(u => `<option value="${esc(u.id)}">그룹에 바로 추가: ${esc(u.title)} (${(u.clipIds||[]).length}개)</option>`).join('');
+    if (units.some(u => u.id === keep)) sel.value = keep;
+  }
+
+  $('saveClipBtn').onclick = () => {
+    if (markStart === null) { toast('먼저 [시작 찍기] 버튼을 눌러 주세요.'); return; }
+    const startSec = markStart;
+    const endSec = markEnd !== null ? markEnd : markStart + 15;
+    const cat = catOf(capCat);
+    const title = $('capTitle').value.trim() || `${cat.label} · ${fmt(startSec)}~${fmt(endSec)}`;
+    const memo = $('capMemo').value.trim();
+    const id = `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const thumb = markThumb || captureFrameThumb();
+    saveClipObj({
+      id, source: sourceKind, videoId: currentVideoId, videoTitle: currentVideoName,
+      url: currentUrl, title, memo, cat: capCat, status: 'todo',
+      startSec, endSec, thumb, createdAt: Date.now()
+    });
+    const targetUnitId = $('capTargetUnit').value;
+    if (targetUnitId) {
+      const u = getUnit(targetUnitId);
+      if (u) {
+        u.clipIds = [...(u.clipIds || []), id];
+        saveUnitObj(u);
+      }
+    }
+    markStart = null; markEnd = null; markThumb = ''; loopOn = false;
+    $('capTitle').value = ''; $('capMemo').value = '';
+    syncUI(); renderAll();
+    toast(targetUnitId ? '그룹에 클립 추가 완료!' : '클립 저장 완료! 이어서 찍으세요.');
+  };
+
+  // Tabs & docks
+  let currentTab = 'capture';
+  function syncDocks() {
+    $('groupDock').classList.toggle('open', currentTab === 'learn' && groupMode);
+    $('loopDock').classList.toggle('open', currentTab === 'learn' && !groupMode && !!activeUnitKey);
+    $('gDockCount').textContent = `${selectedKeys.size}개 선택됨`;
+    $('groupModeBtn').classList.toggle('active', groupMode);
+    $('groupModeBtn').textContent = groupMode ? '선택 중…' : '클립 묶기';
+  }
+  function switchTab(tab) {
+    if (currentTab === 'capture' && tab !== 'capture') pausePlayback();
+    currentTab = tab;
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    $('viewCapture').classList.toggle('active', tab === 'capture');
+    $('viewLearn').classList.toggle('active', tab === 'learn');
+    syncDocks();
+  }
+  document.querySelectorAll('.mode-tab').forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
+  $('recentMore').onclick = () => switchTab('learn');
+
+  // Render capture video clip rows
+  function renderRecent() {
+    const items = clipsOfCurrentVideo();
+    $('thisVideoLabel').textContent = `이 영상의 클립 (${items.length}개)`;
+    if (!items.length) {
+      $('recentList').innerHTML = `<div class="card" style="color:var(--quiet);font-size:13px;padding:14px;">이 영상에서 아직 추출한 클립이 없어요. 보면서 <b>시작 → 끝 → 클립 저장</b>을 반복하면 여기에 타임라인 순으로 쌓입니다.</div>`;
+      return;
+    }
+    $('recentList').innerHTML = items.map((c, idx) => {
+      const cat = catOf(c.cat);
+      const del = pendingDelKey === `clip:${c.id}`;
+      return `
+        <div class="v-clip-row" data-jump-id="${esc(c.id)}">
+          <div class="v-clip-left">
+            <span class="v-clip-num">${idx + 1}</span>
+            <span class="cat-dot" style="background:${cat.color}"></span>
+            <div class="v-clip-info">
+              <div class="v-clip-title">${esc(c.title)}</div>
+              <div class="v-clip-sub">${fmt(c.startSec)} ~ ${fmt(c.endSec)} · ${esc(cat.label)}${c.memo ? ` · ${esc(c.memo)}` : ''}</div>
+            </div>
+          </div>
+          <div class="mini-acts">
+            <button type="button" class="mini-btn" data-act="edit-clip" data-id="${esc(c.id)}">수정</button>
+            <button type="button" class="mini-btn${del ? ' danger' : ''}" data-act="del-clip" data-id="${esc(c.id)}">${del ? '확인' : '삭제'}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Render Learn mode (Unified Learning Units!)
+  function renderLearn() {
+    const { targets, clips } = buildLearningTargets();
+    const done = targets.filter(t => t.status === 'done').length;
+    $('tabCount').textContent = String(targets.length);
+    $('stTotal').textContent = String(targets.length);
+    $('stBreak').textContent = `클립 ${clips.length}개 · 마스터 ${done}`;
+    $('stBar').style.width = targets.length ? `${Math.round(done / targets.length * 100)}%` : '0%';
+
+    const cCounts = {};
+    targets.forEach(t => { cCounts[t.cat] = (cCounts[t.cat] || 0) + 1; });
+    $('learnCatChips').innerHTML =
+      `<button type="button" class="chip${learnCat === 'all' ? ' active' : ''}" data-lcat="all">전체 ${targets.length}</button>` +
+      CATS.map(c => `<button type="button" class="chip${learnCat === c.id ? ' active' : ''}" data-lcat="${c.id}">${esc(c.label)} ${cCounts[c.id] || 0}</button>`).join('');
+
+    const stCounts = { all: targets.length, todo: 0, ing: 0, done: 0 };
+    targets.forEach(t => { stCounts[t.status] = (stCounts[t.status] || 0) + 1; });
+    $('learnStChips').innerHTML = [['all','전체'],['todo','미학습'],['ing','연습 중'],['done','마스터']]
+      .map(([id, lbl]) => `<button type="button" class="chip${learnSt === id ? ' active' : ''}" data-lst="${id}">${lbl} ${stCounts[id] || 0}</button>`).join('');
+
+    const q = learnQ.trim().toLowerCase();
+    const filtered = targets.filter(t => {
+      if (learnCat !== 'all' && t.cat !== learnCat) return false;
+      if (learnSt !== 'all' && t.status !== learnSt) return false;
+      if (q) {
+        const hay = `${t.title} ${t.memo} ${t.clips.map(c => `${c.title} ${c.memo} ${c.videoTitle}`).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    // Export both clips & units
+    const blob = new Blob([JSON.stringify({ clips: loadClips(), units: loadUnits() }, null, 2)], { type: 'application/json' });
+    if ($('exportBtn')._url) URL.revokeObjectURL($('exportBtn')._url);
+    $('exportBtn')._url = URL.createObjectURL(blob);
+    $('exportBtn').href = $('exportBtn')._url;
+
+    const root = $('learnList');
+    if (!filtered.length) {
+      root.innerHTML = `<div class="card" style="text-align:center;color:var(--quiet);padding:28px 16px;grid-column:1/-1;">아직 학습대상이 없어요. <b>찍기</b> 탭에서 클립을 저장해 보세요.</div>`;
+      return;
+    }
+
+    root.innerHTML = filtered.map(t => {
+      const cat = catOf(t.cat);
+      const isSel = selectedKeys.has(t.key);
+      const isPlay = !groupMode && activeUnitKey === t.key;
+      const isGroup = t.kind === 'group';
+      const del = pendingDelKey === t.key;
+
+      const subHTML = isGroup ? `
+        <div class="subclip-list">
+          ${t.clips.map((c, idx) => `
+            <div class="subclip-pill${isPlay && activeClipIdx === idx ? ' active-sub' : ''}" data-sub-unit="${esc(t.key)}" data-sub-idx="${idx}">
+              <span class="sc-name">${idx + 1}. ${esc(c.title)}</span>
+              <span class="sc-time">${fmt(c.startSec)}~${fmt(c.endSec)}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+
+      const singleTime = !isGroup && t.clips[0] ? `<span class="time-badge">${fmt(t.clips[0].startSec)} ~ ${fmt(t.clips[0].endSec)}</span>` : '';
+
+      const firstClip = t.clips[0];
+      const thumbSrc = firstClip && firstClip.thumb && (firstClip.thumb.startsWith('data:') || location.protocol.startsWith('http'))
+        ? firstClip.thumb : '';
+      const thumbHTML = firstClip ? `
+        <div class="clip-thumb" data-act="preview" data-clip-id="${esc(firstClip.id)}" data-unit-key="${esc(t.key)}" title="즉석 미리보기">
+          ${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span>${fmt(firstClip.startSec)}</span>`}
+          <span class="clip-thumb-play">▶</span>
+        </div>
+      ` : '';
+
+      return `
+        <article class="unit-card${isSel ? ' selected' : ''}${isPlay ? ' playing' : ''}" data-unit-key="${esc(t.key)}">
+          <div class="unit-meta">
+            <div class="meta-left">
+              ${groupMode ? `<span class="check-dot">${isSel ? '✓' : ''}</span>` : ''}
+              <span class="cat-dot" style="background:${cat.color}"></span>
+              <span class="cat-name">${esc(cat.label)}</span>
+              ${isGroup ? `<span class="group-badge">묶음 · ${t.clips.length}클립</span>` : singleTime}
+            </div>
+            ${groupMode ? '' : `<button type="button" class="st-btn ${ST_CLS[t.status]}" data-act="status" data-key="${esc(t.key)}">${ST_LABEL[t.status]}</button>`}
+          </div>
+          <div class="unit-top-row">
+            ${thumbHTML}
+            <div class="unit-body-col">
+              <h3 class="unit-title">${esc(t.title)}</h3>
+              ${t.memo ? `<div class="unit-memo">${esc(t.memo)}</div>` : ''}
+            </div>
+          </div>
+          ${subHTML}
+          <div class="unit-foot">
+            <span>${isGroup ? `영상 ${new Set(t.clips.map(c => c.videoId || c.videoTitle)).size}개 조합` : esc(t.clips[0]?.videoTitle || '')}</span>
+            ${groupMode ? '' : `
+              <div class="mini-acts">
+                <button type="button" class="mini-btn" data-act="edit-unit" data-key="${esc(t.key)}">${isGroup ? '묶음 관리' : '수정'}</button>
+                <button type="button" class="mini-btn${del ? ' danger' : ''}" data-act="del-target" data-key="${esc(t.key)}">${del ? '확인' : (isGroup ? '풀기' : '삭제')}</button>
+              </div>
+            `}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderAll() {
+    renderCapCats();
+    renderUnitSelect();
+    renderRecent();
+    renderLearn();
+    syncDocks();
+  }
+
+  // Learn filters
+  $('searchInput').addEventListener('input', e => { learnQ = e.target.value; renderLearn(); });
+  $('learnCatChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-lcat]'); if (!b) return;
+    learnCat = b.dataset.lcat; renderLearn();
+  });
+  $('learnStChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-lst]'); if (!b) return;
+    learnSt = b.dataset.lst; renderLearn();
+  });
+
+  // Group select mode
+  $('groupModeBtn').onclick = () => {
+    groupMode = !groupMode;
+    selectedKeys.clear();
+    renderLearn(); syncDocks();
+  };
+  $('gCancelBtn').onclick = () => {
+    groupMode = false; selectedKeys.clear(); renderLearn(); syncDocks();
+  };
+  $('gConfirmBtn').onclick = () => {
+    // Expand selected items into unique clipIds
+    const { targets } = buildLearningTargets();
+    const chosen = targets.filter(t => selectedKeys.has(t.key));
+    const clipIds = [];
+    chosen.forEach(t => t.clips.forEach(c => { if (!clipIds.includes(c.id)) clipIds.push(c.id); }));
+    if (clipIds.length < 2) {
+      toast('클립이 2개 이상 되도록 골라 주세요.');
+      return;
+    }
+    editingUnitId = null;
+    $('grpSheetTitle').textContent = `${clipIds.length}개 클립을 하나로 묶기`;
+    $('gTitle').value = '';
+    $('gCat').value = chosen[0].cat || 'back';
+    $('gStatus').value = 'todo';
+    $('gMemo').value = '';
+    $('gClipsWrap').classList.add('hidden');
+    $('gUngroupBtn').classList.add('hidden');
+    $('groupBackdrop')._pendingClipIds = clipIds;
+    $('groupBackdrop')._oldUnitIds = chosen.filter(t => t.kind === 'group').map(t => t.id);
+    $('groupBackdrop').classList.add('open');
+  };
+
+  $('gCat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+  $('eCat').innerHTML = CATS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+  $('gSheetCancel').onclick = () => $('groupBackdrop').classList.remove('open');
+  $('groupBackdrop').onclick = e => { if (e.target === $('groupBackdrop')) $('groupBackdrop').classList.remove('open'); };
+
+  $('gSheetSave').onclick = () => {
+    const title = $('gTitle').value.trim();
+    if (!title) { toast('학습대상 이름을 입력해 주세요.'); return; }
+    if (editingUnitId) {
+      const u = getUnit(editingUnitId);
+      if (u) {
+        u.title = title; u.cat = $('gCat').value; u.status = $('gStatus').value; u.memo = $('gMemo').value.trim();
+        saveUnitObj(u);
+      }
+      toast('학습단위를 수정했어요.');
+    } else {
+      const clipIds = $('groupBackdrop')._pendingClipIds || [];
+      const oldUnitIds = $('groupBackdrop')._oldUnitIds || [];
+      oldUnitIds.forEach(id => deleteUnitObj(id));
+      saveUnitObj({
+        id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title, cat: $('gCat').value, status: $('gStatus').value,
+        memo: $('gMemo').value.trim(), clipIds, createdAt: Date.now()
+      });
+      groupMode = false; selectedKeys.clear();
+      toast('하나의 학습단위로 묶었어요!');
+    }
+    $('groupBackdrop').classList.remove('open');
+    renderAll();
+  };
+
+  $('gUngroupBtn').onclick = () => {
+    if (!editingUnitId) return;
+    deleteUnitObj(editingUnitId);
+    $('groupBackdrop').classList.remove('open');
+    if (activeUnitKey === `unit:${editingUnitId}`) activeUnitKey = null;
+    editingUnitId = null;
+    toast('묶음을 풀고 개별 클립으로 되돌렸어요.');
+    renderAll();
+  };
+
+  function openGroupManage(unitId) {
+    const u = getUnit(unitId);
+    if (!u) return;
+    editingUnitId = unitId;
+    $('grpSheetTitle').textContent = '묶음 관리';
+    $('gTitle').value = u.title || '';
+    $('gCat').value = u.cat || 'back';
+    $('gStatus').value = u.status || 'todo';
+    $('gMemo').value = u.memo || '';
+    $('gClipsWrap').classList.remove('hidden');
+    $('gUngroupBtn').classList.remove('hidden');
+    const renderMembers = () => {
+      const list = (u.clipIds || []).map(id => getClip(id)).filter(Boolean);
+      $('gClipsList').innerHTML = list.map((c, idx) => `
+        <div class="manage-clip-row">
+          <div class="mc-txt">
+            <div class="mc-title">${idx + 1}. ${esc(c.title)}</div>
+            <div class="mc-sub">${fmt(c.startSec)} ~ ${fmt(c.endSec)}</div>
+          </div>
+          <div class="mini-acts">
+            <button type="button" class="mini-btn" data-preview-mc="${esc(c.id)}">▶ 보기</button>
+            <button type="button" class="mini-btn" data-remove-mc="${esc(c.id)}">빼기</button>
+          </div>
+        </div>
+      `).join('');
+    };
+    renderMembers();
+    $('gClipsList').onclick = e => {
+      const pb = e.target.closest('[data-preview-mc]');
+      if (pb) {
+        openInstantPreview(pb.dataset.previewMc, null);
+        return;
+      }
+      const rb = e.target.closest('[data-remove-mc]');
+      if (!rb) return;
+      u.clipIds = (u.clipIds || []).filter(id => id !== rb.dataset.removeMc);
+      if (u.clipIds.length === 0) {
+        deleteUnitObj(u.id);
+        $('groupBackdrop').classList.remove('open');
+        toast('클립이 없어 묶음을 풀었어요.');
+        renderAll();
+        return;
+      }
+      saveUnitObj(u);
+      renderMembers();
+      renderAll();
+      toast('클립을 묶음에서 뺐어요 (개별 클립으로 유지됨).');
+    };
+    $('groupBackdrop').classList.add('open');
+  }
+
+  // Clicks on Capture recent list & timeline rail
+  $('recentList').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      e.stopPropagation();
+      const id = act.dataset.id;
+      if (act.dataset.act === 'edit-clip') {
+        const c = getClip(id); if (!c) return;
+        editingClipId = id;
+        $('eTitle').value = c.title; $('eCat').value = c.cat; $('eStatus').value = c.status || 'todo'; $('eMemo').value = c.memo || '';
+        $('editBackdrop').classList.add('open');
+      } else if (act.dataset.act === 'del-clip') {
+        const k = `clip:${id}`;
+        if (pendingDelKey !== k) { pendingDelKey = k; toast('한 번 더 누르면 삭제'); renderRecent(); return; }
+        deleteClipObj(id); pendingDelKey = null; toast('삭제했어요.'); renderAll(); syncUI();
+      }
+      return;
+    }
+    const row = e.target.closest('[data-jump-id]');
+    if (row) {
+      const c = getClip(row.dataset.jumpId); if (!c) return;
+      markStart = c.startSec; markEnd = c.endSec; loopOn = true; seekTo(c.startSec || 0);
+      if (!isPlaying) togglePlay(); syncUI();
+    }
+  });
+  $('clipRail').addEventListener('click', e => {
+    const seg = e.target.closest('[data-jump]'); if (!seg) return;
+    const c = getClip(seg.dataset.jump); if (!c) return;
+    markStart = c.startSec; markEnd = c.endSec; loopOn = true; seekTo(c.startSec || 0); syncUI();
+  });
+
+  // Clicks on Learn list
+  function selectTargetToDock(key, idx = 0) {
+    const { targets } = buildLearningTargets();
+    const t = targets.find(x => x.key === key);
+    if (!t) return;
+    activeUnitKey = key;
+    activeClipIdx = Math.max(0, Math.min(t.clips.length - 1, idx));
+    const c = t.clips[activeClipIdx];
+    $('dockTitle').textContent = t.kind === 'group' ? `${t.title} (${activeClipIdx + 1}/${t.clips.length})` : t.title;
+    $('dockSub').textContent = `${c.title} · ${fmt(c.startSec)} ~ ${fmt(c.endSec)}`;
+    renderLearn(); syncDocks();
+  }
+
+  // Instant preview modal (keeps group select mode intact!)
+  let pvUnitKey = null;
+  function openInstantPreview(clipId, unitKey) {
+    const c = getClip(clipId);
+    if (!c) return;
+    pvUnitKey = unitKey;
+    pausePlayback();
+    $('pvTitle').textContent = c.title;
+    $('pvMeta').textContent = `${fmt(c.startSec)} ~ ${fmt(c.endSec)} · ${catOf(c.cat).label}${c.videoTitle ? ` · ${c.videoTitle}` : ''}`;
+    const memoWrap = $('pvMemoWrap');
+    const memoText = (c.memo || '').trim();
+    if (memoText) {
+      $('pvMemo').textContent = memoText;
+      memoWrap.classList.remove('hidden');
+    } else {
+      memoWrap.classList.add('hidden');
+    }
+    const box = $('pvBox');
+    if (c.videoId) {
+      // 모바일에선 자동재생이 막힐 수 있지만, controls=1이라 재생 버튼이 바로 보인다.
+      const s = Math.max(0, Math.floor(c.startSec || 0));
+      const e = Math.max(s + 1, Math.ceil(c.endSec || s + 15));
+      const src = `https://www.youtube.com/embed/${encodeURIComponent(c.videoId)}?start=${s}&end=${e}&autoplay=1&playsinline=1&rel=0&controls=1&modestbranding=1`;
+      box.innerHTML = `<iframe src="${src}" title="${esc(c.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    } else if (c.source === 'local' && localUrlByName.get(c.videoTitle || '')) {
+      const url = localUrlByName.get(c.videoTitle || '');
+      const s = c.startSec || 0, e2 = c.endSec || 0;
+      box.innerHTML = `<video id="pvLocalVid" src="${url}" playsinline controls autoplay></video>`;
+      const v = $('pvLocalVid');
+      v.onloadedmetadata = () => { try { v.currentTime = s; } catch {} v.play().catch(() => {}); };
+      v.ontimeupdate = () => { if (e2 && v.currentTime >= e2) { try { v.currentTime = s; } catch {} } };
+    } else if (c.thumb && c.thumb.startsWith('data:')) {
+      const note = c.source === 'local'
+        ? `<div style="position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1.4">로컬 영상 파일을 찍기 탭에서 다시 선택하면 여기서 바로 재생돼요.</div>`
+        : '';
+      box.innerHTML = `<div style="position:relative;width:100%;height:100%"><img src="${esc(c.thumb)}" style="width:100%;height:100%;object-fit:cover;display:block;" alt="">${note}</div>`;
+    } else {
+      box.innerHTML = `<div class="preview-fallback"><b>${fmt(c.startSec)} ~ ${fmt(c.endSec)}</b><br>${esc(c.videoTitle || '')}${c.source === 'local' ? `<br><span style="opacity:.75">로컬 영상 파일을 찍기 탭에서 다시 선택하면 여기서 바로 재생돼요.</span>` : ''}</div>`;
+    }
+    const selBtn = $('pvToggleSelect');
+    if (groupMode && pvUnitKey) {
+      selBtn.classList.remove('hidden');
+      selBtn.textContent = selectedKeys.has(pvUnitKey) ? '선택 해제하기' : '이 클립 묶음에 담기';
+    } else {
+      selBtn.classList.add('hidden');
+    }
+    $('previewBackdrop').classList.add('open');
+  }
+  function closePreview() {
+    $('pvBox').innerHTML = '';
+    $('previewBackdrop').classList.remove('open');
+  }
+  $('pvClose').onclick = closePreview;
+  $('previewBackdrop').onclick = e => { if (e.target === $('previewBackdrop')) closePreview(); };
+  $('pvToggleSelect').onclick = () => {
+    if (!pvUnitKey) return;
+    selectedKeys.has(pvUnitKey) ? selectedKeys.delete(pvUnitKey) : selectedKeys.add(pvUnitKey);
+    renderLearn(); syncDocks();
+    $('pvToggleSelect').textContent = selectedKeys.has(pvUnitKey) ? '선택 해제하기' : '이 클립 묶음에 담기';
+  };
+
+  $('learnList').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      e.stopPropagation();
+      if (act.dataset.act === 'preview') {
+        openInstantPreview(act.dataset.clipId, act.dataset.unitKey);
+        return;
+      }
+      const key = act.dataset.key;
+      const [kind, id] = key.split(':');
+      if (act.dataset.act === 'status') {
+        const o = kind === 'unit' ? getUnit(id) : getClip(id);
+        if (!o) return;
+        o.status = ST_NEXT[o.status || 'todo'];
+        kind === 'unit' ? saveUnitObj(o) : saveClipObj(o);
+        toast(`상태: ${ST_LABEL[o.status]}`); renderAll();
+      } else if (act.dataset.act === 'edit-unit') {
+        if (kind === 'unit') openGroupManage(id);
+        else {
+          const c = getClip(id); if (!c) return;
+          editingClipId = id;
+          $('eTitle').value = c.title; $('eCat').value = c.cat; $('eStatus').value = c.status || 'todo'; $('eMemo').value = c.memo || '';
+          $('editBackdrop').classList.add('open');
+        }
+      } else if (act.dataset.act === 'del-target') {
+        if (pendingDelKey !== key) {
+          pendingDelKey = key;
+          toast(kind === 'unit' ? '한 번 더 누르면 묶음이 풀립니다.' : '한 번 더 누르면 삭제됩니다.');
+          renderLearn();
+          clearTimeout(window._dt); window._dt = setTimeout(() => { pendingDelKey = null; renderLearn(); }, 3500);
+          return;
+        }
+        kind === 'unit' ? deleteUnitObj(id) : deleteClipObj(id);
+        pendingDelKey = null;
+        if (activeUnitKey === key) activeUnitKey = null;
+        toast(kind === 'unit' ? '묶음을 풀었어요.' : '삭제했어요.');
+        renderAll();
+      }
+      return;
+    }
+
+    const sub = e.target.closest('[data-sub-unit]');
+    if (sub && !groupMode) {
+      e.stopPropagation();
+      selectTargetToDock(sub.dataset.subUnit, parseInt(sub.dataset.subIdx, 10));
+      return;
+    }
+
+    const card = e.target.closest('[data-unit-key]');
+    if (!card) return;
+    const key = card.dataset.unitKey;
+    if (groupMode) {
+      selectedKeys.has(key) ? selectedKeys.delete(key) : selectedKeys.add(key);
+      renderLearn(); syncDocks();
+    } else {
+      selectTargetToDock(key, 0);
+    }
+  });
+
+  // 클립을 찍기 탭에서 열기: 찍기 탭에 다른 영상이 열려 있어도 클립의 영상으로 자동 전환해 구간 반복 재생
+  function openClipInCapture(clip, opts = {}) {
+    const autoplay = opts.autoplay !== false;
+    switchTab('capture');
+    markStart = clip.startSec ?? 0;
+    markEnd = clip.endSec ?? null;
+    markThumb = clip.thumb || '';
+    loopOn = true;
+    if (clip.videoId) {
+      sourceKind = 'yt'; syncSourceUI();
+      const watchUrl = clip.url || `https://www.youtube.com/watch?v=${clip.videoId}`;
+      $('ytUrl').value = watchUrl;
+      const sameVideo = playerMode === 'yt' && currentVideoId === clip.videoId && ytGoto(clip.startSec || 0, autoplay);
+      if (!sameVideo) {
+        stopAll();
+        currentVideoId = clip.videoId;
+        currentUrl = watchUrl;
+        currentVideoName = clip.videoTitle || `YouTube · ${clip.videoId}`;
+        curSec = clip.startSec || 0;
+        ytLoadVideo(clip.videoId, { startSec: clip.startSec || 0, autoplay });
+        if (!ytReady) toast('유튜브 영상을 불러오는 중이에요…');
+      }
+    } else if (clip.source === 'local') {
+      const name = clip.videoTitle || currentVideoName;
+      sourceKind = 'local'; syncSourceUI();
+      const url = localUrlByName.get(name);
+      if (!url) {
+        toast(`로컬 영상 "${name}" 파일을 찍기 탭에서 다시 선택해 주세요.`);
+      } else if (playerMode === 'local' && currentVideoName === name) {
+        const v = $('localVideo');
+        try { v.currentTime = clip.startSec || 0; } catch {}
+        curSec = clip.startSec || 0;
+        if (autoplay) { v.playbackRate = speed; v.play().catch(() => {}); }
+        else v.pause();
+      } else {
+        loadLocalSource(name, url, { startSec: clip.startSec || 0, autoplay });
+      }
+    }
+    syncUI(); renderAll();
+  }
+
+  // Playback dock buttons (steps through clips inside a group, then next learning target!)
+  $('dockOpen').onclick = () => {
+    const { targets } = buildLearningTargets();
+    const t = targets.find(x => x.key === activeUnitKey);
+    if (!t) return;
+    const c = t.clips[activeClipIdx] || t.clips[0];
+    if (!c) return;
+    openClipInCapture(c, { autoplay: true });
+  };
+  function stepDock(dir) {
+    const { targets } = buildLearningTargets();
+    if (!targets.length) return;
+    const tIdx = targets.findIndex(x => x.key === activeUnitKey);
+    if (tIdx === -1) return;
+    const t = targets[tIdx];
+    const nextSub = activeClipIdx + dir;
+    if (nextSub >= 0 && nextSub < t.clips.length) {
+      selectTargetToDock(t.key, nextSub);
+    } else {
+      const nextT = targets[(tIdx + dir + targets.length) % targets.length];
+      selectTargetToDock(nextT.key, dir > 0 ? 0 : nextT.clips.length - 1);
+    }
+  }
+  $('dockPrev').onclick = () => stepDock(-1);
+  $('dockNext').onclick = () => stepDock(1);
+
+  $('randomBtn').onclick = () => {
+    const { targets } = buildLearningTargets();
+    if (!targets.length) { toast('먼저 클립을 저장해 주세요.'); return; }
+    const pool = targets.filter(t => t.status !== 'done');
+    const pick = (pool.length ? pool : targets)[Math.floor(Math.random() * (pool.length || targets.length))];
+    selectTargetToDock(pick.key, 0);
+    toast(`오늘의 복습: ${pick.title}`);
+  };
+
+  // Single clip edit modal
+  $('eCancel').onclick = () => $('editBackdrop').classList.remove('open');
+  $('editBackdrop').onclick = e => { if (e.target === $('editBackdrop')) $('editBackdrop').classList.remove('open'); };
+  $('eSave').onclick = () => {
+    if (!editingClipId) return;
+    const c = getClip(editingClipId); if (!c) return;
+    c.title = $('eTitle').value.trim() || c.title;
+    c.cat = $('eCat').value;
+    c.status = $('eStatus').value;
+    c.memo = $('eMemo').value.trim();
+    saveClipObj(c);
+    $('editBackdrop').classList.remove('open');
+    toast('수정했어요.');
+    renderAll();
+  };
+
+  // JSON import (supports both old array format and new {clips, units} format!)
+  $('importFile').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        if (Array.isArray(data)) {
+          data.forEach(item => { if (item && item.id) saveClipObj(item); });
+          toast(`${data.length}개 클립을 불러왔어요.`);
+        } else if (data && typeof data === 'object') {
+          (data.clips || []).forEach(item => { if (item && item.id) saveClipObj(item); });
+          (data.units || []).forEach(item => { if (item && item.id) saveUnitObj(item); });
+          toast(`클립 ${(data.clips||[]).length}개 · 묶음 ${(data.units||[]).length}개 복원!`);
+        } else throw new Error();
+        renderAll();
+      } catch { toast('올바른 JSON 백업 파일이 아니에요.'); }
+    };
+    r.readAsText(f);
+  });
+
+  syncUI();
+  renderAll();
+})();
+</script>
+</body>
+</html>
