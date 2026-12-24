@@ -511,6 +511,45 @@
     font-size: 16px; line-height: 1.55; font-weight: 500; color: var(--text);
     white-space: pre-wrap; min-height: 56px; max-height: 30vh; overflow-y: auto;
   }
+  /* Playlist (묶음 연속 재생) */
+  .pl-sheet { max-width: 560px; }
+  .pl-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pl-open-btn {
+    appearance: none; border: 0; background: var(--key); color: var(--on-key);
+    border-radius: 12px; min-height: 42px; padding: 0 14px;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .pl-open-btn:active { transform: scale(0.97); }
+  .pl-open-btn span { font-size: 12px; font-weight: 600; opacity: 0.85; }
+  #plYtHost { width: 100%; height: 100%; }
+  #plYtPlayerBox { width: 100%; height: 100%; }
+  #plFallback { width: 100%; height: 100%; }
+  .pl-fallback-box { display: flex; flex-direction: column; align-items: center; }
+  .pl-meta-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pl-counter {
+    font-size: 12.5px; font-weight: 700; color: var(--key); background: var(--green-bg);
+    padding: 3px 9px; border-radius: 999px; flex: 0 0 auto;
+  }
+  .pl-now-title { font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .pl-sub { font-size: 12px; color: var(--quiet); margin-top: -4px; }
+  #plMemo.pl-memo-empty { color: var(--faint); font-weight: 500; }
+  .pl-controls { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; }
+  .pl-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  #plRepeat.active { background: var(--key); color: var(--on-key); }
+  .pl-list { display: flex; flex-direction: column; gap: 5px; max-height: 30vh; overflow-y: auto; }
+  .pl-item {
+    appearance: none; border: 0; background: var(--fill); color: var(--text);
+    border-radius: 10px; padding: 8px 10px; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 8px; font: inherit;
+  }
+  .pl-item.active { background: var(--green-bg); box-shadow: inset 0 0 0 1.5px var(--key); }
+  .pl-idx { width: 16px; flex: 0 0 auto; text-align: center; font-size: 12px; font-weight: 700; color: var(--quiet); }
+  .pl-item.active .pl-idx { color: var(--key); }
+  .pl-item-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
+  .pl-item-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-item-sub { font-size: 11.5px; color: var(--quiet); }
+  .pl-src { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--card); color: var(--quiet); }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -772,6 +811,45 @@
       <div id="pvMemo" class="pv-memo"></div>
     </div>
     <button type="button" class="btn primary hidden" id="pvToggleSelect">묶음 선택에 넣기</button>
+  </div>
+</div>
+
+<!-- Playlist Modal: 묶음 연속 재생 -->
+<div class="backdrop" id="playlistBackdrop">
+  <div class="sheet pl-sheet">
+    <div class="pl-head">
+      <h3 id="plTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">묶음 연속 재생</h3>
+      <button type="button" class="mini-btn" id="plClose">닫기</button>
+    </div>
+    <div class="preview-box" id="plBox">
+      <div id="plYtHost" class="hidden" style="width:100%;height:100%"><div id="plYtPlayerBox" style="width:100%;height:100%"></div></div>
+      <video id="plLocalVideo" playsinline class="hidden"></video>
+      <div id="plFallback" class="preview-fallback pl-fallback-box hidden">
+        <div id="plFallbackMsg"></div>
+        <button type="button" class="mini-btn" id="plSkipBtn" style="margin-top:10px;">다음 클립으로 건너뛰기</button>
+      </div>
+    </div>
+    <div class="pl-meta-row">
+      <span class="pl-counter" id="plCounter">1 / 1</span>
+      <span class="pl-now-title" id="plNowTitle">-</span>
+    </div>
+    <div class="pl-sub" id="plNowSub"></div>
+    <div class="pv-memo-label">현재 클립 메모</div>
+    <div id="plMemo" class="pv-memo"></div>
+    <div class="pl-controls">
+      <button type="button" class="btn" id="plPrev">이전</button>
+      <button type="button" class="btn primary" id="plPlay">재생</button>
+      <button type="button" class="btn" id="plNext">다음</button>
+    </div>
+    <div class="pl-opts">
+      <button type="button" class="pill-btn" id="plRepeat">묶음 반복</button>
+      <div class="speed-strip" id="plSpeed">
+        <button type="button" class="spd pl-spd" data-plspd="0.5">0.5x</button>
+        <button type="button" class="spd pl-spd" data-plspd="0.75">0.75x</button>
+        <button type="button" class="spd pl-spd active" data-plspd="1">1x</button>
+      </div>
+    </div>
+    <div class="pl-list" id="plList"></div>
   </div>
 </div>
 
@@ -1358,6 +1436,7 @@
     $('groupModeBtn').textContent = groupMode ? '선택 중…' : '클립 묶기';
   }
   function switchTab(tab) {
+    if (pl.open && tab !== 'learn') closePlaylist();
     if (currentTab === 'capture' && tab !== 'capture') pausePlayback();
     currentTab = tab;
     document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1490,6 +1569,9 @@
             </div>
           </div>
           ${subHTML}
+          ${isGroup && !groupMode && t.clips.length >= 2 ? `
+            <button type="button" class="pl-open-btn" data-act="play-all" data-key="${esc(t.key)}">▶ 전체 재생<span>${t.clips.length}개 클립 연속</span></button>
+          ` : ''}
           <div class="unit-foot">
             <span>${isGroup ? `영상 ${new Set(t.clips.map(c => c.videoId || c.videoTitle)).size}개 조합` : esc(t.clips[0]?.videoTitle || '')}</span>
             ${groupMode ? '' : `
@@ -1760,6 +1842,10 @@
         openInstantPreview(act.dataset.clipId, act.dataset.unitKey);
         return;
       }
+      if (act.dataset.act === 'play-all') {
+        openPlaylist(act.dataset.key);
+        return;
+      }
       const key = act.dataset.key;
       const [kind, id] = key.split(':');
       if (act.dataset.act === 'status') {
@@ -1886,6 +1972,412 @@
     selectTargetToDock(pick.key, 0);
     toast(`오늘의 복습: ${pick.title}`);
   };
+
+  // ---------- Playlist mode (묶음 연속 재생) ----------
+  const pl = {
+    open: false, unitKey: null, unitTitle: '', clips: [], idx: 0,
+    repeat: false, speed: 1, playing: false, kind: 'missing',
+    ytReady: false, ytPlayer: null, ytVideoId: '', ytPending: null,
+    localName: '', armed: false, atEnd: false, error: false, timer: null
+  };
+
+  function mediaPlay(v) { try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch {} }
+  function mediaPause(v) { try { v.pause(); } catch {} }
+
+  function plStartTimer() {
+    if (pl.timer) return;
+    pl.timer = setInterval(plTick, 150);
+  }
+  function plStopTimer() {
+    if (pl.timer) { clearInterval(pl.timer); pl.timer = null; }
+  }
+
+  function plSetStage(stage) {
+    $('plYtHost').classList.toggle('hidden', stage !== 'yt');
+    $('plLocalVideo').classList.toggle('hidden', stage !== 'local');
+    $('plFallback').classList.toggle('hidden', stage !== 'fallback');
+  }
+
+  function plShowFallback(msg) {
+    pl.error = true;
+    pl.playing = false;
+    mediaPause($('plLocalVideo'));
+    if (pl.ytPlayer) { try { pl.ytPlayer.pauseVideo(); } catch {} }
+    $('plFallbackMsg').textContent = msg;
+    plSetStage('fallback');
+    plSyncUI();
+  }
+
+  function plEffectiveEnd(c) {
+    const s = Math.max(0, Number(c.startSec) || 0);
+    const e = Number(c.endSec) || 0;
+    return e > s ? e : s + 1;
+  }
+
+  function plDecideKind(c) {
+    if (c.videoId) return 'yt';
+    if (c.source === 'local' && localUrlByName.get(c.videoTitle || '')) return 'local';
+    return 'missing';
+  }
+
+  function renderPlList() {
+    $('plList').innerHTML = pl.clips.map((c, i) => {
+      const src = c.videoId ? 'YT' : (c.source === 'local' ? 'MP4' : 'UI');
+      return `
+        <button type="button" class="pl-item${i === pl.idx ? ' active' : ''}" data-pl-idx="${i}"${i === pl.idx ? ' aria-current="true"' : ''}>
+          <span class="pl-idx">${i + 1}</span>
+          <span class="pl-item-main">
+            <span class="pl-item-title">${esc(c.title || '(제목 없음)')}</span>
+            <span class="pl-item-sub">${fmt(c.startSec)} – ${fmt(c.endSec)}</span>
+          </span>
+          <span class="pl-src">${src}</span>
+        </button>`;
+    }).join('');
+  }
+
+  function plSyncUI() {
+    const n = pl.clips.length;
+    const c = pl.clips[pl.idx];
+    if (!c) return;
+    $('plTitle').textContent = pl.unitTitle || '묶음 연속 재생';
+    $('plCounter').textContent = `${pl.idx + 1} / ${n}`;
+    $('plNowTitle').textContent = c.title || '(제목 없음)';
+    const cat = catOf(c.cat);
+    const srcLabel = c.videoId ? 'YouTube' : (c.source === 'local' ? '로컬 mp4' : '미리보기');
+    $('plNowSub').textContent = `${fmt(c.startSec)} – ${fmt(c.endSec)} · ${cat.label} · ${srcLabel}${c.videoTitle ? ` · ${c.videoTitle}` : ''}`;
+    const memoText = (c.memo || '').trim();
+    $('plMemo').textContent = memoText || '메모가 없어요.';
+    $('plMemo').classList.toggle('pl-memo-empty', !memoText);
+    $('plPlay').textContent = pl.playing ? '일시정지' : '재생';
+    $('plRepeat').classList.toggle('active', pl.repeat);
+    $('plRepeat').textContent = pl.repeat ? '묶음 반복 켜짐' : '묶음 반복';
+    document.querySelectorAll('.pl-spd').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.plspd) === pl.speed));
+    renderPlList();
+  }
+
+  function plStartYtClip(videoId, startSec, autoplay) {
+    pl.ytPending = { videoId, startSec, autoplay };
+    if (!pl.ytPlayer) {
+      loadYTApi().then(YT => {
+        if (!pl.open || pl.kind !== 'yt' || pl.ytPlayer) return;
+        const p = pl.ytPending || { videoId, startSec, autoplay };
+        pl.ytVideoId = p.videoId;
+        pl.ytPlayer = new YT.Player('plYtPlayerBox', {
+          width: '100%', height: '100%',
+          videoId: p.videoId,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+          events: { onReady: plOnYtReady, onStateChange: plOnYtState, onError: plOnYtError }
+        });
+      }).catch(() => {
+        if (pl.open) plShowFallback('유튜브 플레이어를 불러오지 못했어요. 네트워크를 확인해 주세요.');
+      });
+    } else if (pl.ytReady) {
+      pl.ytPending = null;
+      plApplyYtClip(videoId, startSec, autoplay);
+    }
+  }
+
+  function plApplyYtClip(videoId, startSec, autoplay) {
+    if (!pl.ytReady || !pl.ytPlayer) return;
+    pl.armed = false;
+    try {
+      if (pl.ytVideoId === videoId) {
+        pl.ytPlayer.seekTo(startSec, true);
+        pl.ytPlayer.setPlaybackRate(pl.speed);
+        if (autoplay) { pl.ytPlayer.playVideo(); pl.playing = true; }
+        else { pl.ytPlayer.pauseVideo(); pl.playing = false; }
+      } else {
+        pl.ytVideoId = videoId;
+        pl.ytPlayer.loadVideoById({ videoId, startSeconds: startSec });
+        pl.ytPlayer.setPlaybackRate(pl.speed);
+        if (!autoplay) { pl.ytPlayer.pauseVideo(); pl.playing = false; }
+        else pl.playing = true;
+      }
+    } catch {}
+    plSyncUI();
+  }
+
+  function plOnYtReady() {
+    pl.ytReady = true;
+    const p = pl.ytPending;
+    pl.ytPending = null;
+    if (!pl.open || pl.kind !== 'yt') return;
+    if (p) plApplyYtClip(p.videoId, p.startSec, p.autoplay);
+  }
+
+  function plOnYtState(e) {
+    if (!pl.open || pl.kind !== 'yt' || pl.error) return;
+    const S = (window.YT && window.YT.PlayerState) || {};
+    const st = e && e.data;
+    if (st === S.PLAYING) {
+      pl.playing = true;
+      try { pl.ytPlayer.setPlaybackRate(pl.speed); } catch {}
+      plSyncUI();
+    } else if (st === S.PAUSED || st === S.CUED) {
+      pl.playing = false;
+      plSyncUI();
+    } else if (st === S.ENDED) {
+      pl.playing = true;
+      plOnClipEnd();
+    }
+  }
+
+  function plOnYtError(e) {
+    if (!pl.open || pl.kind !== 'yt') return;
+    const code = e && e.data;
+    const msg = (code === 101 || code === 150) ? '이 영상은 외부 사이트 재생이 막혀 있어요. YouTube에서 직접 재생해 주세요.'
+      : code === 100 ? '영상을 찾을 수 없어요. 삭제되었거나 비공개 영상이에요.'
+      : code === 2 ? '유튜브 링크가 올바르지 않아요.'
+      : '유튜브 영상을 재생할 수 없어요.';
+    plShowFallback(msg);
+  }
+
+  function plStartLocalClip(url, name, startSec, autoplay) {
+    const v = $('plLocalVideo');
+    pl.armed = false;
+    const same = pl.localName === name && v._plSrc === url;
+    if (same) {
+      try { v.currentTime = startSec; } catch {}
+      try { v.playbackRate = pl.speed; } catch {}
+      if (autoplay) { mediaPlay(v); pl.playing = true; }
+      else { mediaPause(v); pl.playing = false; }
+      plSyncUI();
+      return;
+    }
+    pl.localName = name;
+    v._plSrc = url;
+    try { v.src = url; } catch {}
+    try { v.currentTime = startSec; } catch {}
+    try { v.playbackRate = pl.speed; } catch {}
+    pl.playing = autoplay;
+    v.onloadedmetadata = () => {
+      if (!pl.open || pl.kind !== 'local' || pl.localName !== name) return;
+      try { v.currentTime = startSec; } catch {}
+      try { v.playbackRate = pl.speed; } catch {}
+      if (autoplay) { mediaPlay(v); pl.playing = true; }
+      plSyncUI();
+    };
+    plSyncUI();
+  }
+
+  function plLoadClip(idx, opts = {}) {
+    if (!pl.open) return;
+    const n = pl.clips.length;
+    if (!n) return;
+    const autoplay = opts.autoplay !== false;
+    idx = Math.max(0, Math.min(n - 1, idx));
+    pl.idx = idx;
+    pl.atEnd = false;
+    pl.error = false;
+    pl.armed = false;
+    const c = pl.clips[idx];
+    const startSec = Math.max(0, Number(c.startSec) || 0);
+    if (plEffectiveEnd(c) - startSec < 0.3) pl.armed = true;
+    const kind = plDecideKind(c);
+    pl.kind = kind;
+
+    if (kind === 'yt') {
+      mediaPause($('plLocalVideo'));
+      plSetStage('yt');
+      pl.playing = autoplay;
+      plSyncUI();
+      plStartYtClip(c.videoId, startSec, autoplay);
+      return;
+    }
+    if (kind === 'local') {
+      if (pl.ytPlayer) { try { pl.ytPlayer.pauseVideo(); } catch {} }
+      plSetStage('local');
+      plSyncUI();
+      plStartLocalClip(localUrlByName.get(c.videoTitle || ''), c.videoTitle || '', startSec, autoplay);
+      return;
+    }
+    if (c.source === 'local') {
+      plShowFallback(`로컬 영상 "${c.videoTitle || ''}" 파일이 지금 세션에 없어요. 찍기 탭에서 같은 파일을 다시 선택하면 여기서 재생할 수 있어요.`);
+    } else {
+      plShowFallback('이 클립은 재생할 영상 정보가 없어요. (UI 미리보기에서 저장된 클립)');
+    }
+  }
+
+  function plPauseCurrent() {
+    if (pl.kind === 'yt' && pl.ytReady && pl.ytPlayer) { try { pl.ytPlayer.pauseVideo(); } catch {} }
+    if (pl.kind === 'local') mediaPause($('plLocalVideo'));
+  }
+
+  function plOnClipEnd() {
+    if (!pl.open) return;
+    const last = pl.clips.length - 1;
+    if (pl.idx < last) { plLoadClip(pl.idx + 1, { autoplay: true }); return; }
+    if (pl.repeat) { plLoadClip(0, { autoplay: true }); return; }
+    plPauseCurrent();
+    pl.playing = false;
+    pl.atEnd = true;
+    pl.armed = false;
+    plSyncUI();
+    toast('묶음 연속 재생이 끝났어요.');
+  }
+
+  function plTick() {
+    if (!pl.open || pl.error) return;
+    const c = pl.clips[pl.idx];
+    if (!c) return;
+    const startSec = Math.max(0, Number(c.startSec) || 0);
+    const endSec = plEffectiveEnd(c);
+    if (endSec <= startSec) return;
+    if (pl.kind === 'yt' && pl.ytReady && pl.ytPlayer && pl.playing) {
+      let t = null;
+      try { t = pl.ytPlayer.getCurrentTime(); } catch {}
+      if (typeof t !== 'number' || isNaN(t)) return;
+      if (t < endSec - 0.15) { pl.armed = true; return; }
+      if (pl.armed && t >= endSec - 0.05) plOnClipEnd();
+    } else if (pl.kind === 'local' && pl.playing) {
+      const v = $('plLocalVideo');
+      const t = Number(v.currentTime) || 0;
+      if (t < endSec - 0.15) { pl.armed = true; return; }
+      if (pl.armed && t >= endSec - 0.02) plOnClipEnd();
+    }
+  }
+
+  function plRestartCurrent() {
+    const c = pl.clips[pl.idx];
+    if (!c) return;
+    const startSec = Math.max(0, Number(c.startSec) || 0);
+    if (pl.kind === 'yt' && pl.ytReady && pl.ytPlayer) {
+      try {
+        pl.ytPlayer.seekTo(startSec, true);
+        pl.ytPlayer.setPlaybackRate(pl.speed);
+        pl.ytPlayer.playVideo();
+      } catch {}
+      pl.playing = true; pl.armed = false; pl.atEnd = false;
+      plSyncUI();
+    } else if (pl.kind === 'local') {
+      const v = $('plLocalVideo');
+      try { v.currentTime = startSec; } catch {}
+      try { v.playbackRate = pl.speed; } catch {}
+      mediaPlay(v);
+      pl.playing = true; pl.armed = false; pl.atEnd = false;
+      plSyncUI();
+    }
+  }
+
+  function plTogglePlay() {
+    if (!pl.open) return;
+    if (pl.error) { toast('이 클립은 재생할 수 없어요. [다음]으로 넘어가 주세요.'); return; }
+    if (pl.atEnd) { plRestartCurrent(); return; }
+    if (pl.kind === 'yt') {
+      if (!(pl.ytReady && pl.ytPlayer)) { toast('유튜브 플레이어를 준비하는 중이에요…'); return; }
+      try {
+        if (pl.playing) { pl.ytPlayer.pauseVideo(); pl.playing = false; }
+        else { pl.ytPlayer.setPlaybackRate(pl.speed); pl.ytPlayer.playVideo(); pl.playing = true; }
+      } catch {}
+      plSyncUI();
+      return;
+    }
+    if (pl.kind === 'local') {
+      const v = $('plLocalVideo');
+      if (pl.playing) { mediaPause(v); pl.playing = false; }
+      else { try { v.playbackRate = pl.speed; } catch {} mediaPlay(v); pl.playing = true; }
+      plSyncUI();
+    }
+  }
+
+  function plStep(dir) {
+    if (!pl.open || !pl.clips.length) return;
+    const n = pl.clips.length;
+    if (dir > 0) {
+      if (pl.idx < n - 1) { plLoadClip(pl.idx + 1, { autoplay: true }); return; }
+      if (pl.repeat) { plLoadClip(0, { autoplay: true }); return; }
+      toast('마지막 클립이에요.');
+      return;
+    }
+    if (pl.idx > 0) { plLoadClip(pl.idx - 1, { autoplay: true }); return; }
+    if (pl.repeat) { plLoadClip(n - 1, { autoplay: true }); return; }
+    plLoadClip(0, { autoplay: true });
+  }
+
+  function plSkip() {
+    if (!pl.open) return;
+    const n = pl.clips.length;
+    if (pl.idx < n - 1) plLoadClip(pl.idx + 1, { autoplay: true });
+    else if (pl.repeat) plLoadClip(0, { autoplay: true });
+    else toast('마지막 클립이에요.');
+  }
+
+  function plSetSpeed(spd) {
+    if (!(spd > 0)) return;
+    pl.speed = spd;
+    if (pl.kind === 'yt' && pl.ytReady && pl.ytPlayer) { try { pl.ytPlayer.setPlaybackRate(spd); } catch {} }
+    if (pl.kind === 'local') { try { $('plLocalVideo').playbackRate = spd; } catch {} }
+    plSyncUI();
+  }
+
+  function openPlaylist(unitKey) {
+    const { targets } = buildLearningTargets();
+    const t = targets.find(x => x.key === unitKey);
+    if (!t || t.kind !== 'group' || t.clips.length < 2) return;
+    if (pl.open) closePlaylist();
+    if ($('previewBackdrop').classList.contains('open')) closePreview();
+    pausePlayback();
+    try { $('localVideo').pause(); } catch {}
+    if (ytReady && ytPlayer) { try { ytPlayer.pauseVideo(); } catch {} }
+    pl.open = true;
+    pl.unitKey = unitKey;
+    pl.unitTitle = t.title;
+    pl.clips = t.clips.slice();
+    pl.idx = 0;
+    pl.repeat = false;
+    pl.speed = 1;
+    pl.playing = false;
+    pl.error = false;
+    pl.atEnd = false;
+    pl.armed = false;
+    pl.kind = 'missing';
+    $('playlistBackdrop').classList.add('open');
+    plStartTimer();
+    plLoadClip(0, { autoplay: true });
+  }
+
+  function closePlaylist() {
+    if (!pl.open) return;
+    pl.open = false;
+    plStopTimer();
+    plPauseCurrent();
+    const v = $('plLocalVideo');
+    try { v.onloadedmetadata = null; } catch {}
+    try { v.removeAttribute('src'); } catch {}
+    try { if (typeof v.load === 'function') v.load(); } catch {}
+    try { v._plSrc = ''; } catch {}
+    pl.localName = '';
+    pl.playing = false;
+    pl.error = false;
+    pl.atEnd = false;
+    pl.armed = false;
+    pl.ytPending = null;
+    pl.clips = [];
+    pl.idx = 0;
+    pl.unitKey = null;
+    $('playlistBackdrop').classList.remove('open');
+  }
+
+  $('plClose').onclick = closePlaylist;
+  $('playlistBackdrop').onclick = e => { if (e.target === $('playlistBackdrop')) closePlaylist(); };
+  $('plPlay').onclick = plTogglePlay;
+  $('plPrev').onclick = () => plStep(-1);
+  $('plNext').onclick = () => plStep(1);
+  $('plSkipBtn').onclick = plSkip;
+  $('plRepeat').onclick = () => {
+    pl.repeat = !pl.repeat;
+    plSyncUI();
+    toast(pl.repeat ? '묶음 반복 켜짐' : '묶음 반복 꺼짐');
+  };
+  document.querySelectorAll('.pl-spd').forEach(btn => {
+    btn.onclick = () => plSetSpeed(parseFloat(btn.dataset.plspd));
+  });
+  $('plList').addEventListener('click', e => {
+    const item = e.target.closest ? e.target.closest('[data-pl-idx]') : null;
+    if (!item) return;
+    plLoadClip(parseInt(item.dataset.plIdx, 10), { autoplay: true });
+  });
+  $('plLocalVideo').onended = () => { if (pl.open && pl.kind === 'local' && !pl.error) plOnClipEnd(); };
 
   // Single clip edit modal
   $('eCancel').onclick = () => $('editBackdrop').classList.remove('open');
