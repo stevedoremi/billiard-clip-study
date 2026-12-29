@@ -1305,6 +1305,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
             <span class="grid-hint">모서리 0/4 → 4/4 탭</span>
             <div class="grid-bar-tools">
               <button type="button" id="eGridLong" class="btn sm grid-long" aria-label="격자 장축 방향 전환 (현재 1→2 변)">8×4 ↔ 4×8</button>
+              <button type="button" id="eGridRotCCW" class="btn sm grid-rot-ccw" aria-label="모서리 번호 반시계 90도 회전">↺ 90°</button>
               <button type="button" id="eGridReset" class="btn sm grid-reset">모서리 초기화</button>
               <div class="grid-place" id="eGridPlace" hidden role="group" aria-label="공 찍어 옮기기">
                 <span class="grid-place-label">공 찍어 옮기기</span>
@@ -1569,6 +1570,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         <span class="grid-hint">모서리 0/4 → 4/4 탭</span>
         <div class="grid-bar-tools">
           <button type="button" id="feGridLong" class="btn sm grid-long" aria-label="격자 장축 방향 전환 (현재 1→2 변)">8×4 ↔ 4×8</button>
+          <button type="button" id="feGridRotCCW" class="btn sm grid-rot-ccw" aria-label="모서리 번호 반시계 90도 회전">↺ 90°</button>
           <button type="button" id="feGridReset" class="btn sm grid-reset">모서리 초기화</button>
           <div class="grid-place" id="feGridPlace" hidden role="group" aria-label="공 찍어 옮기기">
             <span class="grid-place-label">공 찍어 옮기기</span>
@@ -5281,6 +5283,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       b.textContent = '8×4 ↔ 4×8';
       b.setAttribute('aria-label', '격자 장축 방향 전환 (현재 ' + (gl === '23' ? '2→3' : '1→2') + ' 변)');
     });
+    $$('.grid-rot-ccw').forEach((b) => { b.disabled = !complete; });
     $$('.grid-place').forEach((el) => { el.hidden = !complete; });
     $$('.grid-place-ball').forEach((b) => {
       const mode = (b.dataset && b.dataset.placeball) ? b.dataset.placeball : 'off';
@@ -5543,6 +5546,25 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     setGridRange(gridPresetRange(p), {
       toast: p === 'full' ? '격자 범위: 전체 8×4' : ('격자 범위: ' + (p === 'left4' ? '좌 4×4' : '우 4×4') + ' — 영상에서 그 부분의 네 모서리를 맞추세요')
     });
+  }
+  function rotateGridCornersCCW() {
+    const clip = currentEditClip();
+    if (!clip || !clip.video || !Array.isArray(clip.video.corners) || clip.video.corners.length < 4) return;
+    editBeginChange();
+    const c = clip.video.corners;
+    // 1·2·3·4 배지를 반시계 방향 90° 회전 (1:TL→BL, 2:TR→TL, 3:BR→TR, 4:BL→BR)
+    clip.video.corners = [
+      { u: c[3].u, v: c[3].v },
+      { u: c[0].u, v: c[0].v },
+      { u: c[1].u, v: c[1].v },
+      { u: c[2].u, v: c[2].v }
+    ];
+    touchClip(clip);
+    editDuringChange();
+    editEndChange();
+    updateGridUi();
+    drawVideoGrid();
+    toast('모서리 위치 반시계 90° 회전');
   }
   function resetGridCorners() {
     const clip = currentEditClip();
@@ -7704,6 +7726,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     $$('.grid-toggle').forEach((b) => b.addEventListener('click', toggleGridOn));
     $$('.grid-auto').forEach((b) => b.addEventListener('click', () => { autoDetectGridCorners(); }));
     $$('.grid-long').forEach((b) => b.addEventListener('click', toggleGridLongEdge));
+    $$('.grid-rot-ccw').forEach((b) => b.addEventListener('click', rotateGridCornersCCW));
     $$('.grid-reset').forEach((b) => b.addEventListener('click', resetGridCorners));
     $$('.grid-place-ball').forEach((b) => b.addEventListener('click', () => setGridPlaceMode(b.dataset && b.dataset.placeball ? b.dataset.placeball : 'off')));
     $$('.grid-range-preset').forEach((b) => b.addEventListener('click', () => chooseGridPreset(b.dataset && b.dataset.preset)));
