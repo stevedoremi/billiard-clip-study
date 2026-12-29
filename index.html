@@ -1502,7 +1502,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           <button type="button" id="anChangeVideo" class="btn sm" hidden>다른 영상</button>
         </div>
         <div class="status-line" id="anVideoStatus"></div>
-        <input type="file" id="anFileInput" accept="video/mp4,video/*" hidden>
+        <input type="file" id="anFileInput" hidden>
       </div>
 
       <div class="card">
@@ -8257,7 +8257,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   function wireCutModal() {
     const input = $('#anFileInput');
     const video = $('#anVideo');
-    const pick = () => { if (input) input.click(); };
+    const pick = () => { if (input) { try { input.value = ''; } catch (e) { } input.click(); } };
     if ($('#anPickVideo')) $('#anPickVideo').addEventListener('click', pick);
     if ($('#anChangeVideo')) $('#anChangeVideo').addEventListener('click', pick);
     const cutClose = $('#cutClose');
@@ -8266,13 +8266,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (cutBackdrop) cutBackdrop.addEventListener('click', () => closeCutModal());
     if (input) input.addEventListener('change', (ev) => {
       const f = ev.target.files && ev.target.files[0];
-      if (!f) { ev.target.value = ''; return; }
+      if (!f) return;
       // 원본에서 다른 파일을 고른 것 → 이제 이 클립의 새 원본이다
       anState.origin = 'source';
       anState.clipBase = 0;
       anLoadFile(f, {});
-      // Android WebView에서 change 직후 value=''가 File 핸들을 끊는 경우 방지
-      setTimeout(() => { try { ev.target.value = ''; } catch (e) { } }, 500);
     });
     if (video) {
       let anTapTimer = null, anTapCount = 0, anTapSide = '';
