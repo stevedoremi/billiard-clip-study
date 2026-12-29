@@ -1953,6 +1953,42 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   function safeQuadCtrl(a, b, via) {
     return clampTablePos(via);
   }
+  function followViasForEvent(clip, seq, oldPos, newPos) {
+    if (!clip || !clip.edit || !Array.isArray(clip.edit.vias)) return;
+    if (!Array.isArray(oldPos) || !Array.isArray(newPos)) return;
+    if (Math.hypot(newPos[0] - oldPos[0], newPos[1] - oldPos[1]) < 1e-4) return;
+    const evBySeq = {};
+    for (const ev of (clip.events || [])) { if (ev && ev.seq != null) evBySeq[ev.seq] = ev; }
+    for (const v of clip.edit.vias) {
+      if (!v || !Array.isArray(v.pos)) continue;
+      if (v.fromSeq !== seq && v.toSeq !== seq) continue;
+      const anchorSeq = v.fromSeq === seq ? v.toSeq : v.fromSeq;
+      const anchorEv = evBySeq[anchorSeq];
+      const anchor = anchorEv && Array.isArray(anchorEv.pos) ? anchorEv.pos : null;
+      if (!anchor) continue;
+      const odx = oldPos[0] - anchor[0], ody = oldPos[1] - anchor[1];
+      const olen = Math.hypot(odx, ody);
+      const ndx = newPos[0] - anchor[0], ndy = newPos[1] - anchor[1];
+      const nlen = Math.hypot(ndx, ndy);
+      if (olen < 1e-3 || nlen < 1e-3) {
+        const mid = clampTablePos([(anchor[0] + newPos[0]) * 0.5, (anchor[1] + newPos[1]) * 0.5]);
+        v.pos = [round2(mid[0]), round2(mid[1])];
+        continue;
+      }
+      const oux = odx / olen, ouy = ody / olen;
+      const opx = -ouy, opy = oux;
+      const rx = v.pos[0] - anchor[0], ry = v.pos[1] - anchor[1];
+      const t = (rx * oux + ry * ouy) / olen;
+      const d = (rx * opx + ry * opy) / olen;
+      const nux = ndx / nlen, nuy = ndy / nlen;
+      const npx = -nuy, npy = nux;
+      const next = clampTablePos([
+        anchor[0] + nux * (t * nlen) + npx * (d * nlen),
+        anchor[1] + nuy * (t * nlen) + npy * (d * nlen)
+      ]);
+      v.pos = [round2(next[0]), round2(next[1])];
+    }
+  }
   function setTargetPos(clip, target, pos) {
     if (!clip || !target) return false;
     const q = clampTablePos(pos);
@@ -1961,7 +1997,14 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       if (!clip.setup || BALL_KEYS.indexOf(target.ball) < 0) return false;
       clip.setup[target.ball] = p;
       if (target.ball === 'cue') {
-        for (const ev of (clip.events || [])) { if (ev.type === 'setup') { ev.pos = p.slice(); break; } }
+        for (const ev of (clip.events || [])) {
+          if (ev.type === 'setup') {
+            const oldPos = Array.isArray(ev.pos) ? ev.pos.slice() : null;
+            ev.pos = p.slice();
+            followViasForEvent(clip, ev.seq, oldPos, p);
+            break;
+          }
+        }
         ensureCueVias(clip);
       }
       return true;
@@ -1969,8 +2012,16 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (target.type === 'ghost') {
       const g = clip.edit && clip.edit.ghosts && clip.edit.ghosts[target.idx];
       if (!g) return false;
+      const oldPos = Array.isArray(g.pos) ? g.pos.slice() : null;
       g.pos = p;
-      for (const ev of (clip.events || [])) { if (ev.seq === g.eventSeq) { ev.pos = p.slice(); break; } }
+      for (const ev of (clip.events || [])) {
+        if (ev.seq === g.eventSeq) {
+          const prev = Array.isArray(ev.pos) ? ev.pos.slice() : oldPos;
+          ev.pos = p.slice();
+          followViasForEvent(clip, ev.seq, prev, p);
+          break;
+        }
+      }
       ensureCueVias(clip);
       return true;
     }
@@ -1992,7 +2043,15 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       return true;
     }
     if (target.type === 'event') {
-      for (const ev of (clip.events || [])) { if (ev.seq === target.seq) { ev.pos = p; ensureCueVias(clip); return true; } }
+      for (const ev of (clip.events || [])) {
+        if (ev.seq === target.seq) {
+          const oldPos = Array.isArray(ev.pos) ? ev.pos.slice() : null;
+          ev.pos = p;
+          followViasForEvent(clip, ev.seq, oldPos, p);
+          ensureCueVias(clip);
+          return true;
+        }
+      }
       return false;
     }
     return false;
