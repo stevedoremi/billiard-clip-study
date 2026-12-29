@@ -5142,7 +5142,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   let gridAddDrag = null; // 1~4 모서리 찍기: 누르고 0.25× 정밀 드래그 후 손 뗄 때 확정
   let gridHoverPt = null;
   let gridLoupeUV = { u: 0.5, v: 0.5 }; // 트랙패드 방식 돋보기 고정 위치 (0..1, 영상 중앙 기본)
-  function resetGridLoupeCenter() { gridLoupeUV = { u: 0.5, v: 0.5 }; }
+  let gridSelCorner = -1; // 4모서리 완료 후 돋보기로 미세 조정 중인 모서리(0..3), 없으면 -1
+  function resetGridLoupeCenter() { gridLoupeUV = { u: 0.5, v: 0.5 }; gridSelCorner = -1; }
   function gridAccelFactor(stepPx) {
     // 천천히 끌면 0.12× 초정밀, 빠르게 끌면 최대 1.4× 시원하게 이동
     if (stepPx <= 1.2) return 0.12;
@@ -5432,12 +5433,15 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       centerPx = [sx / cnt, sy / cnt];
     }
     for (let i = 0; i < g.cpx.length && i < 4; i++) {
-      drawGridHandle(ctx, g.cpx[i][0], g.cpx[i][1], i + 1, i === gridDragIdx, centerPx);
+      drawGridHandle(ctx, g.cpx[i][0], g.cpx[i][1], i + 1, i === gridDragIdx || i === gridSelCorner, centerPx);
     }
     // 트랙패드 방식 확대 돋보기: 항상 영상 내 고정 좌표(gridLoupeUV, 기본 중앙)에 떠 있고 아무 데나 드래그해 이동
     let loupeActive = false;
     const cr = g.crect;
-    if (gridDragIdx >= 0 && g.cpx[gridDragIdx]) {
+    if (gridSelCorner >= 0 && gridPlaceMode === 'off' && g.cpx.length >= 4 && g.cpx[gridSelCorner] && cr) {
+      drawGridLoupe(ctx, cw, ch, g.cpx[gridSelCorner][0], g.cpx[gridSelCorner][1], cr, '#ffd21f', String(gridSelCorner + 1));
+      loupeActive = true;
+    } else if (gridDragIdx >= 0 && g.cpx[gridDragIdx]) {
       drawGridLoupe(ctx, cw, ch, g.cpx[gridDragIdx][0], g.cpx[gridDragIdx][1], cr, '#ffd21f', String(gridDragIdx + 1));
       loupeActive = true;
     } else if (g.cpx.length < 4 && cr) {
@@ -5482,6 +5486,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
   function setGridPlaceMode(mode) {
     gridPlaceMode = (mode === 'cue' || mode === 'red' || mode === 'yellow') ? mode : 'off';
+    if (gridPlaceMode !== 'off') gridSelCorner = -1;
     updateGridUi();
     if (gridPlaceMode !== 'off') toast((DRAW_BALL_LABEL[gridPlaceMode] || gridPlaceMode) + ' 찍어 옮기기 — 영상 위를 탭하세요', 2200);
   }
@@ -5732,11 +5737,38 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       drawVideoGrid();
       return;
     }
+    // 이미 모서리를 골라 돋보기가 떠 있는 상태:
+    // - 돋보기 안 드래그 → 실시간(1.0×) 이동 (손 떼도 선택·돋보기 유지)
+    // - 다른 곳 드래그 → 아주 느리게(0.15×) 미세 조정 후 손 떼면 확정(돋보기 닫힘)
+    if (cornersLen >= 4 && gridPlaceMode === 'off' && gridSelCorner >= 0 && Array.isArray(clip.video.corners) && clip.video.corners[gridSelCorner]) {
+      const c = clip.video.corners[gridSelCorner];
+      const hitOther = gridHitCorner(pt[0], pt[1]);
+      gridDragState = {
+        pointerId: e.pointerId,
+        idx: gridSelCorner,
+        sx: pt[0], sy: pt[1], lx: pt[0], ly: pt[1],
+        moved: false,
+        direct: hitLoupe,
+        switchTo: (!hitLoupe && hitOther >= 0 && hitOther !== gridSelCorner) ? hitOther : -1,
+        orig: { u: num(c.u, 0), v: num(c.v, 0) }
+      };
+      gridDragIdx = gridSelCorner;
+      try { const cvs = gridCanvasEl(); if (cvs && cvs.setPointerCapture) cvs.setPointerCapture(e.pointerId); } catch (err) { }
+      drawVideoGrid();
+      return;
+    }
     const idx = gridHitCorner(pt[0], pt[1]);
     if (idx >= 0 && Array.isArray(clip.video.corners) && clip.video.corners[idx]) {
       const c = clip.video.corners[idx];
-      gridDragState = { pointerId: e.pointerId, idx: idx, sx: pt[0], sy: pt[1], lx: pt[0], ly: pt[1], moved: false, orig: { u: num(c.u, 0), v: num(c.v, 0) } };
-      gridDragIdx = idx;
+      gridDragState = {
+        pointerId: e.pointerId,
+        idx: idx,
+        sx: pt[0], sy: pt[1], lx: pt[0], ly: pt[1],
+        moved: false,
+        direct: false,
+        selectOnly: true,
+        orig: { u: num(c.u, 0), v: num(c.v, 0) }
+      };
       try { const cvs = gridCanvasEl(); if (cvs && cvs.setPointerCapture) cvs.setPointerCapture(e.pointerId); } catch (err) { }
       drawVideoGrid();
       return;
@@ -5749,6 +5781,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (!clip) return;
     if (gridDragState && gridDragState.pointerId === e.pointerId) {
       if (e && e.preventDefault) e.preventDefault();
+      // 아직 선택 전 모서리를 누른 상태: 탭 후 떼면 돋보기가 열림 (바로 이동하지 않음)
+      if (gridDragState.selectOnly) return;
       const pt = gridCanvasLocal(e);
       const stepX = pt[0] - gridDragState.lx, stepY = pt[1] - gridDragState.ly;
       gridDragState.lx = pt[0]; gridDragState.ly = pt[1];
@@ -5760,12 +5794,14 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       const sz = gridCanvasSize();
       const g = gridGeometry(sz[0], sz[1], clip, $('#eVideo'));
       const cr = g.crect;
-      const gain = gridAccelFactor(Math.hypot(stepX, stepY));
+      const gain = gridDragState.direct ? 1.0 : 0.15;
       const curC = clip.video.corners && clip.video.corners[gridDragState.idx];
       if (curC) {
         const u = Math.round(clamp(num(curC.u, 0) + (stepX * gain) / (cr.w || 1), 0, 1) * 100000) / 100000;
         const v = Math.round(clamp(num(curC.v, 0) + (stepY * gain) / (cr.h || 1), 0, 1) * 100000) / 100000;
         clip.video.corners[gridDragState.idx] = { u: u, v: v };
+        gridLoupeUV.u = u;
+        gridLoupeUV.v = v;
         drawVideoGrid();
       }
       return;
@@ -5811,8 +5847,18 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (gridDragState && gridDragState.pointerId === e.pointerId) {
       const d = gridDragState; gridDragState = null; gridDragIdx = -1;
       const cancelled = !!(e && e.type === 'pointercancel');
+      if (d.selectOnly) {
+        if (!cancelled && Array.isArray(clip.video.corners) && clip.video.corners[d.idx]) {
+          gridSelCorner = d.idx;
+          gridLoupeUV = { u: num(clip.video.corners[d.idx].u, 0), v: num(clip.video.corners[d.idx].v, 0) };
+        }
+        updateGridUi();
+        drawVideoGrid();
+        return;
+      }
       if (d.moved && cancelled) {
         if (Array.isArray(clip.video.corners) && clip.video.corners[d.idx]) clip.video.corners[d.idx] = { u: d.orig.u, v: d.orig.v };
+        if (Array.isArray(clip.video.corners) && clip.video.corners[d.idx]) gridLoupeUV = { u: d.orig.u, v: d.orig.v };
         drawVideoGrid();
         editCancelChange();
         updateGridUi();
@@ -5821,6 +5867,18 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       if (d.moved) {
         editDuringChange();
         editEndChange();
+        if (!d.direct) {
+          // 바깥 드래그 미세 조정 후 손 뗌 → 확정(돋보기 닫힘)
+          gridSelCorner = -1;
+          toast('모서리 ' + (d.idx + 1) + ' 확정', 1400);
+        }
+      } else if (!cancelled && d.switchTo >= 0 && Array.isArray(clip.video.corners) && clip.video.corners[d.switchTo]) {
+        // 다른 모서리를 탭하면 그 모서리로 돋보기 이동
+        gridSelCorner = d.switchTo;
+        gridLoupeUV = { u: num(clip.video.corners[d.switchTo].u, 0), v: num(clip.video.corners[d.switchTo].v, 0) };
+      } else if (!cancelled && !d.direct) {
+        // 빈 곳을 짧게 탭하면 돋보기 닫기(확정)
+        gridSelCorner = -1;
       }
       updateGridUi();
       drawVideoGrid();
