@@ -536,6 +536,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
 .file-menu-item b { font-size: 13.5px; color: var(--text); font-weight: 600; }
 .file-menu-item span { font-size: 12px; color: var(--quiet); }
 
+/* 동기화 폴더 구역 (파일·백업 메뉴 안 + 리스트 상단 아주 작은 상태 칩) */
+.sync-sec { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line, rgba(128,128,128,.22)); }
+.sync-sec-head { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 12px; color: var(--quiet); min-width: 0; }
+.sync-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--faint); flex: none; display: inline-block; }
+.sync-dot.on { background: var(--green); }
+.sync-dot.need { background: var(--amber); }
+.btn.sync-chip { min-height: 28px; height: 28px; padding: 0 10px; font-size: 12px; border-radius: 999px; color: var(--quiet); max-width: 100%; }
+.sync-chip .sync-dot { width: 7px; height: 7px; }
+.sync-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 영상 컷 탭 */
 .an-file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .an-file-name { font-size: 13px; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1187,8 +1198,37 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
                 <b>mp4 일괄 추가</b>
                 <span>파일명이 같은 클립에 영상 자동 연결</span>
               </button>
+              <div class="sync-sec" id="syncSec">
+                <div class="sync-sec-head">
+                  <span class="sync-dot" id="syncDot"></span>
+                  <span class="sync-status" id="syncStatus">동기화 폴더</span>
+                </div>
+                <button type="button" id="btnSyncConnect" class="file-menu-item">
+                  <b>📁 동기화 폴더 연결</b>
+                  <span>Synology Drive 폴더를 고르면 clips.json · mp4 자동 저장</span>
+                </button>
+                <button type="button" id="btnSyncPickDir" class="file-menu-item">
+                  <b>📁 폴더 한 번에 불러오기</b>
+                  <span>폴더 안 clips.json + mp4를 한 번에 불러오기</span>
+                </button>
+                <button type="button" id="btnSyncPull" class="file-menu-item" hidden>
+                  <b>🔄 폴더에서 다시 불러오기</b>
+                  <span>다른 기기에서 바뀐 clips.json · 새 mp4 읽기</span>
+                </button>
+                <button type="button" id="btnSyncPush" class="file-menu-item" hidden>
+                  <b>💾 폴더에 지금 저장</b>
+                  <span>현재 clips.json을 폴더에 바로 기록</span>
+                </button>
+                <button type="button" id="btnSyncDisconnect" class="file-menu-item" hidden>
+                  <b>폴더 연결 해제</b>
+                  <span>연결만 끊습니다 · 폴더 안 파일은 지우지 않음</span>
+                </button>
+              </div>
             </div>
           </details>
+          <button type="button" id="syncChip" class="btn sm sync-chip" hidden aria-label="동기화 폴더 상태">
+            <span class="sync-dot" id="syncChipDot"></span><span class="sync-chip-text" id="syncChipText">동기화</span>
+          </button>
         </div>
         <div class="list-search-row">
           <input id="listSearch" type="search" placeholder="제목 · 태그 · 메모 검색" autocomplete="off" aria-label="클립 검색">
@@ -1624,6 +1664,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 <input id="fileJson" type="file" accept="application/json,.json" hidden>
 <input id="fileMp4" type="file" accept="video/mp4,video/*,.mp4" multiple hidden>
 <input id="fileMp4One" type="file" accept="video/mp4,video/*,.mp4" hidden>
+<input id="fileSyncDir" type="file" webkitdirectory multiple hidden>
 
 <script>
 'use strict';
@@ -1765,6 +1806,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     try { localStorage.setItem(LS_DOC, raw); } catch (e) { }
     const snap = JSON.parse(raw);
     saveChain = saveChain.then(() => saveDocStored(snap)).catch(() => { });
+    // Synology Drive 동기화 폴더가 연결되어 있으면 디바운스로 clips.json 자동 저장
+    if (syncHandle && !syncPulling) syncSchedulePush();
     return saveChain;
   }
   async function saveVideoBlob(rec) {
@@ -4936,8 +4979,17 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     addVideoToIndex(file.name, file, file.size);
     let saved = false;
     if (db) { try { await saveVideoBlob({ name: file.name, size: file.size, addedAt: nowIso(), blob: file }); saved = true; } catch (e) { saved = false; } }
+    // Synology Drive 동기화 폴더가 연결되어 있으면 같은 파일을 폴더 루트에도 쓴다 (로컬 저장은 그대로)
+    let syncTried = false, syncOk = false;
+    if (syncHandle) { syncTried = true; try { syncOk = await syncWriteVideoFile(file.name, file); } catch (e) { syncOk = false; } }
     const clip = findClip(clipId);
-    if (!clip) { toast(saved ? 'mp4를 추가했습니다.' : 'mp4를 이번 세션에만 추가했습니다.'); return; }
+    if (!clip) {
+      let m0 = saved ? 'mp4를 추가했습니다.' : 'mp4를 이번 세션에만 추가했습니다.';
+      if (syncOk) m0 += ' · 동기화 폴더에도 저장됨';
+      else if (syncTried) m0 += ' · ⚠ 동기화 폴더 저장 실패';
+      toast(m0, 3200);
+      return;
+    }
     const v = clip.video;
     const low = file.name.toLowerCase();
     const cf = v.clipFile ? baseName(v.clipFile).toLowerCase() : '';
@@ -4964,7 +5016,9 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     else if (low === sf) msg += ' (원본 영상)';
     msg += ' 연결됨';
     if (!saved) msg += ' · 기기 저장 실패(이번 세션만 재생)';
-    toast(msg, 3200);
+    if (syncOk) msg += ' · 동기화 폴더에도 저장';
+    else if (syncTried) msg += ' · ⚠ 동기화 폴더 저장 실패(기기 저장은 됨)';
+    toast(msg, 3600);
   }
 
   /* =====================================================================
@@ -7785,6 +7839,31 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     $('#btnImportJson').addEventListener('click', () => $('#fileJson').click());
     $('#btnExportJson').addEventListener('click', exportJson);
     $('#btnAddMp4').addEventListener('click', () => $('#fileMp4').click());
+    // Synology Drive 동기화 폴더 (PC: 폴더 연결·자동 읽기/쓰기 · 모바일: 폴더 한 번에 불러오기)
+    const btnSyncConnect = $('#btnSyncConnect');
+    if (btnSyncConnect) btnSyncConnect.addEventListener('click', syncConnect);
+    const btnSyncPickDir = $('#btnSyncPickDir');
+    if (btnSyncPickDir) btnSyncPickDir.addEventListener('click', () => { const inp = $('#fileSyncDir'); if (inp) inp.click(); });
+    const btnSyncPull = $('#btnSyncPull');
+    if (btnSyncPull) btnSyncPull.addEventListener('click', syncPullManual);
+    const btnSyncPush = $('#btnSyncPush');
+    if (btnSyncPush) btnSyncPush.addEventListener('click', syncPushManual);
+    const btnSyncDisconnect = $('#btnSyncDisconnect');
+    if (btnSyncDisconnect) btnSyncDisconnect.addEventListener('click', syncDisconnect);
+    const fileSyncDir = $('#fileSyncDir');
+    if (fileSyncDir) fileSyncDir.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length) return;
+      try { await syncImportFolderFiles(files); }
+      catch (err) { toast('폴더를 읽지 못했습니다: ' + ((err && err.message) || err), 3600); }
+    });
+    const syncChip = $('#syncChip');
+    if (syncChip) syncChip.addEventListener('click', () => {
+      if (!syncHandle && syncPendingHandle) { syncReconnect(); return; }
+      const fm = $('#fileMenu');
+      if (fm) fm.open = true;
+    });
     $('#listSearch').addEventListener('input', (e) => { ui.listQuery = e.target.value; saveUi(); renderList(); });
     // 폴더(묶음) UI — prompt/alert 없이 인라인 입력줄로 처리
     const btnAddFolder = $('#btnAddFolder');
@@ -8607,6 +8686,9 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           if (db) { try { await saveVideoBlob({ name: clipFile, size: cutRes.bytes, addedAt: nowIso(), blob: cutRes.blob }); } catch (e) { savedOk = false; } }
           else savedOk = false;
         } catch (e) { savedOk = false; }
+        // Synology Drive 동기화 폴더가 연결되어 있으면 잘린 mp4도 폴더 루트에 함께 저장 (실패해도 로컬 저장은 유지)
+        let syncOk = null;
+        try { if (syncHandle) syncOk = await syncWriteVideoFile(clipFile, cutRes.blob); } catch (e) { syncOk = false; }
         const v = { clipFile: clipFile, sourceFile: f.name, startSec: 0, endSec: dur, fps: (meta && meta.fps) || 30 };
         if (gridLong) v.gridLongEdge = gridLong;
         if (gridRange && !gridRangeIsFull(gridRange)) v.gridRange = gridRange;
@@ -8621,7 +8703,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         if (shift > 0 && clip.tracks && Array.isArray(clip.tracks.t)) {
           clip.tracks.t = clip.tracks.t.map((t) => Math.round(Math.max(0, num(t, 0) - shift) * 1000) / 1000);
         }
-        result = { mode: cutRes.mode === 'smart' ? '스마트 컷(정확)' : '키프레임 컷(무손실·빠름)', clipFile: clipFile, dur: dur, bytes: cutRes.bytes, range: cutRes.range, note: cutRes.note, savedOk: savedOk };
+        result = { mode: cutRes.mode === 'smart' ? '스마트 컷(정확)' : '키프레임 컷(무손실·빠름)', clipFile: clipFile, dur: dur, bytes: cutRes.bytes, range: cutRes.range, note: cutRes.note, savedOk: savedOk, syncOk: syncOk };
       } else {
         /* ---- 컷 불가(MP4 아님·미지원 구조): 원본 영상 + startSec/endSec 구간 연결로 폴백 ---- */
         const why = (cutErr && cutErr.message) ? cutErr.message : '알 수 없는 오류';
@@ -8673,6 +8755,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         if (rg.start < startSec - 0.05) line += ' · 앞쪽 ' + (startSec - rg.start).toFixed(1) + '초는 키프레임 단위로 포함';
         if (result.note) line += ' · ' + result.note;
         if (!result.savedOk) line += ' · ⚠ 기기 저장 실패: 이번 세션에서만 재생됩니다';
+        if (result.syncOk === true) line += ' · 동기화 폴더에도 저장';
+        else if (result.syncOk === false) line += ' · ⚠ 동기화 폴더 저장 실패(기기 저장은 됨)';
         anSetStatus(line);
       } else {
         anSetStatus('⚠ MP4 컷을 할 수 없어 원본 영상 연결로 적용했습니다 (' + startSec.toFixed(1) + '~' + endSec.toFixed(1) + '초 구간) · 이유: ' + result.why + (result.saved ? '' : ' · ⚠ 기기 저장 실패: 이번 세션에서만 재생됩니다'));
@@ -8686,6 +8770,450 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     });
     if ($('#anCancelCut')) $('#anCancelCut').addEventListener('click', () => { EasyCut.cancel(); anSetStatus('자르기를 취소하는 중…'); });
     anUpdateDur();
+  }
+
+  /* =====================================================================
+     Synology Drive 동기화 폴더
+     - PC Chrome/Edge: File System Access API — 폴더 1회 연결 후 clips.json 자동 읽기/쓰기, mp4 루트 저장
+     - 모바일/미지원: webkitdirectory 로 폴더 안 clips.json + mp4 한 번에 불러오기
+     - 연결 핸들은 별도 IndexedDB(bu_sync_v1)에만 보관, 폴더 안 파일은 절대 삭제하지 않는다
+     ===================================================================== */
+  const SYNC_DB = 'bu_sync_v1';
+  const SYNC_HANDLE_KEY = 'dirHandle';
+  let syncDb = null;
+  let syncHandle = null;        // 쓰기 권한까지 있는 연결된 폴더 핸들 (null이면 미연결)
+  let syncPendingHandle = null; // 저장된 핸들 — 권한 재요청(prompt) 필요 상태
+  let syncDirName = '';
+  let syncPulling = false;      // 풀 중 persist()가 재저장 루프를 돌리지 않게 막는 가드
+  let syncPushTimer = 0;
+  let syncLastSaveHM = '';
+  let syncBusy = false;
+
+  function syncSupported() {
+    return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+  }
+  function syncNowHM() { const d = new Date(); return pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2); }
+  function syncOpenDb() {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      try {
+        if (typeof indexedDB === 'undefined') return finish(null);
+        const req = indexedDB.open(SYNC_DB, 1);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+        };
+        req.onsuccess = () => finish(req.result);
+        req.onerror = () => finish(null);
+        req.onblocked = () => finish(null);
+        setTimeout(() => finish(req.result || null), 2500);
+      } catch (e) { finish(null); }
+    });
+  }
+  async function syncStore(action, value) {
+    if (!syncDb) syncDb = await syncOpenDb();
+    if (!syncDb) return null;
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = syncDb.transaction('kv', action === 'get' ? 'readonly' : 'readwrite');
+        const st = tx.objectStore('kv');
+        let req = null;
+        if (action === 'get') req = st.get(SYNC_HANDLE_KEY);
+        else if (action === 'set') req = st.put(value, SYNC_HANDLE_KEY);
+        else if (action === 'del') req = st.delete(SYNC_HANDLE_KEY);
+        tx.oncomplete = () => resolve(req && 'result' in req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error || new Error('sync idb'));
+        tx.onabort = () => reject(tx.error || new Error('sync idb abort'));
+      });
+    } catch (e) { return null; }
+  }
+  async function syncCheckPerm(handle, request) {
+    if (!handle) return 'denied';
+    try {
+      const opts = { mode: 'readwrite' };
+      let p = await handle.queryPermission(opts);
+      if (p === 'prompt' && request) p = await handle.requestPermission(opts);
+      return p || 'denied';
+    } catch (e) { return 'denied'; }
+  }
+  function syncSetDot(el, state) {
+    if (!el) return;
+    el.classList.toggle('on', state === 'on');
+    el.classList.toggle('need', state === 'need');
+  }
+  function updateSyncUi() {
+    const canDir = syncSupported();
+    const connected = !!syncHandle;
+    const pending = !connected && !!syncPendingHandle;
+    const btnC = $('#btnSyncConnect'), btnP = $('#btnSyncPickDir');
+    if (btnC) btnC.hidden = !canDir;
+    if (btnP) btnP.hidden = canDir;
+    ['#btnSyncPull', '#btnSyncPush', '#btnSyncDisconnect'].forEach((sel) => {
+      const b = $(sel); if (b) b.hidden = !(connected || pending);
+    });
+    const st = $('#syncStatus');
+    let text = '';
+    if (connected) {
+      text = '연결됨: ' + syncDirName + (syncLastSaveHM ? ' · 자동 저장됨 ' + syncLastSaveHM : ' · 아직 저장 전');
+    } else if (pending) {
+      text = '폴더: ' + (syncPendingHandle.name || syncDirName || '동기화 폴더') + ' (다시 연결 필요)';
+    } else {
+      text = canDir ? 'PC: 폴더를 연결하면 clips.json · mp4를 자동으로 주고받습니다' : '폴더를 고르면 clips.json · mp4를 한 번에 불러옵니다';
+    }
+    syncSetDot($('#syncDot'), connected ? 'on' : (pending ? 'need' : 'off'));
+    if (st) { st.textContent = text; st.title = text; }
+    const chip = $('#syncChip'), chipText = $('#syncChipText');
+    if (chip) {
+      chip.hidden = !(connected || pending);
+      syncSetDot($('#syncChipDot'), connected ? 'on' : 'need');
+      if (chipText) chipText.textContent = connected
+        ? ('동기화 폴더 · ' + (syncDirName || ''))
+        : ((syncPendingHandle.name || syncDirName || '동기화 폴더') + ' · 다시 연결');
+    }
+  }
+  function closeFileMenu() { const fm = $('#fileMenu'); if (fm) fm.open = false; }
+
+  // 폴더 루트(+ 있으면 videos/ 하위)를 스캔해 clips.json과 mp4/m4v/mov 핸들을 모은다
+  async function syncScanFolder(dir) {
+    const out = { jsonFiles: [], videoFiles: [] };
+    if (!dir) return out;
+    const dirs = [{ d: dir, prefix: '', depth: 0 }];
+    try { const vh = await dir.getDirectoryHandle('videos', { create: false }); if (vh) dirs.push({ d: vh, prefix: 'videos/', depth: 1 }); } catch (e) { }
+    for (const item of dirs) {
+      let it = null;
+      try { it = item.d.values(); } catch (e) { it = null; }
+      if (!it) continue;
+      try {
+        for await (const entry of it) {
+          if (!entry || entry.kind !== 'file') continue;
+          const low = String(entry.name || '').toLowerCase();
+          if (low === 'clips.json') out.jsonFiles.push({ handle: entry, depth: item.depth });
+          else if (/\.(mp4|m4v|mov)$/i.test(low)) out.videoFiles.push({ handle: entry, name: entry.name });
+        }
+      } catch (e) { }
+    }
+    out.jsonFiles.sort((a, b) => a.depth - b.depth);
+    return out;
+  }
+
+  function syncDocOut() {
+    return { schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(), table: Object.assign({}, TABLE), folders: (doc.folders || []).slice(), clips: doc.clips, groups: doc.groups || [] };
+  }
+  async function syncWriteDocNow(opts) {
+    opts = opts || {};
+    if (!syncHandle) return false;
+    const perm = await syncCheckPerm(syncHandle, false);
+    if (perm !== 'granted') {
+      syncPendingHandle = syncHandle; syncHandle = null;
+      updateSyncUi();
+      if (!opts.silent) toast('동기화 폴더 쓰기 권한이 없습니다. 다시 연결해 주세요.', 3200);
+      return false;
+    }
+    try {
+      const out = syncDocOut();
+      const text = JSON.stringify(out, null, 2) + '\n';
+      const fh = await syncHandle.getFileHandle('clips.json', { create: true });
+      const w = await fh.createWritable();
+      try { await w.write(text); await w.close(); }
+      catch (e) { try { await w.abort(); } catch (e2) { } throw e; }
+      doc.exportedAt = out.exportedAt;
+      syncLastSaveHM = syncNowHM();
+      try { localStorage.setItem(LS_DOC, JSON.stringify(doc)); } catch (e) { }
+      updateSyncUi();
+      return true;
+    } catch (e) {
+      if (!opts.silent) toast('동기화 폴더에 clips.json을 쓰지 못했습니다: ' + ((e && e.message) || e), 3600);
+      return false;
+    }
+  }
+  // 영상 파일을 동기화 폴더 루트에 기록 (같은 이름·같은 크기면 이미 있다고 보고 건너뜀)
+  async function syncWriteVideoFile(name, blob) {
+    if (!syncHandle || !blob) return false;
+    const base = baseName(name || '');
+    if (!base) return false;
+    const perm = await syncCheckPerm(syncHandle, false);
+    if (perm !== 'granted') return false;
+    try {
+      try {
+        const ex = await syncHandle.getFileHandle(base, { create: false });
+        const exFile = await ex.getFile();
+        if (exFile && exFile.size === blob.size) return true;
+      } catch (e) { /* 없으면 새로 쓴다 */ }
+      const fh = await syncHandle.getFileHandle(base, { create: true });
+      const w = await fh.createWritable();
+      try { await w.write(blob); await w.close(); }
+      catch (e) { try { await w.abort(); } catch (e2) { } throw e; }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function syncSummaryText(st, mode) {
+    if (!st) return '동기화 폴더가 연결되어 있지 않습니다.';
+    if (st.error === 'permission') return '동기화 폴더 권한이 풀렸습니다. 다시 연결해 주세요.';
+    if (st.error) return '동기화 폴더를 읽지 못했습니다: ' + st.error;
+    const parts = [];
+    if (st.json === 'applied') parts.push('클립 추가 ' + st.added + ' · 갱신 ' + st.updated + (st.added || st.updated ? ' · 폴더에 병합 저장' : ''));
+    else if (st.json === 'kept-local') parts.push('이 기기가 최신 — 폴더에 저장');
+    else if (st.json === 'created') parts.push('폴더에 clips.json 새로 저장');
+    if (st.videosAdded) parts.push('영상 ' + st.videosAdded + '개 연결');
+    if (!parts.length) parts.push('변경 없음');
+    const head = mode === 'connect' ? '동기화 폴더 연결됨' : (mode === 'restore' ? '동기화 폴더 연결됨' : '폴더에서 다시 불러오기');
+    return head + ' — ' + parts.join(' · ');
+  }
+
+  async function syncPullFromFolder(opts) {
+    opts = opts || {};
+    if (!syncHandle) return null;
+    if (syncPulling) return null;
+    syncPulling = true;
+    const stats = { json: 'none', added: 0, updated: 0, kept: 0, videosAdded: 0, videosSkipped: 0, pushed: false, error: '' };
+    let needRefresh = false, backPush = false;
+    try {
+      const perm = await syncCheckPerm(syncHandle, false);
+      if (perm !== 'granted') { stats.error = 'permission'; return stats; }
+      const scan = await syncScanFolder(syncHandle);
+      // 1) 폴더의 영상 연결 — IndexedDB에 복제하지 않고 파일 핸들에서 읽은 File을 그대로 videoIndex에 연결
+      for (const vf of scan.videoFiles) {
+        try {
+          const f = await vf.handle.getFile();
+          const nm = f.name || vf.name;
+          const old = videoIndex.get(String(nm).toLowerCase());
+          if (old && old.size === f.size) { stats.videosSkipped++; continue; }
+          addVideoToIndex(nm, f, f.size);
+          stats.videosAdded++; needRefresh = true;
+        } catch (e) { }
+      }
+      // 2) clips.json — root 우선
+      let jf = null;
+      for (const cand of scan.jsonFiles) {
+        try {
+          const f = await cand.handle.getFile();
+          const t = await f.text();
+          const parsed = JSON.parse(t);
+          jf = { parsed: parsed };
+          break;
+        } catch (e) { }
+      }
+      if (jf) {
+        const incoming = Array.isArray(jf.parsed) ? { schemaVersion: 1, clips: jf.parsed, groups: [] } : jf.parsed;
+        if (!incoming || !Array.isArray(incoming.clips)) throw new Error('clips.json 형식이 아닙니다');
+        const folderTime = dateFromIso(jf.parsed && jf.parsed.exportedAt) || 0;
+        const localTime = dateFromIso(doc.exportedAt) || 0;
+        const localEmpty = !doc.clips.length;
+        if (localEmpty || folderTime > localTime) {
+          // 폴더가 최신이거나 로컬이 비었을 때만 자동 반영 (추가·최신 갱신 병합)
+          const st = mergeDocs(doc, incoming);
+          stats.added = st.added; stats.updated = st.updated; stats.kept = st.kept;
+          stats.json = 'applied';
+          if (st.added || st.updated) {
+            await persist(); // syncPulling=true 이므로 자동 푸시는 걸리지 않음
+            needRefresh = true; backPush = true;
+          } else if (folderTime) {
+            // 내용 변화는 없고 시각만 앞서 있음 — 시각만 맞춰 두고 다시 쓰지는 않는다
+            doc.exportedAt = String(jf.parsed.exportedAt);
+            try { localStorage.setItem(LS_DOC, JSON.stringify(doc)); } catch (e) { }
+            saveChain = saveChain.then(() => saveDocStored(JSON.parse(JSON.stringify(doc)))).catch(() => { });
+          }
+        } else {
+          // 로컬이 더 최신 — 로컬은 그대로 두고 폴더에 저장해 맞춘다
+          stats.json = 'kept-local';
+          backPush = true;
+        }
+      } else {
+        // 폴더에 clips.json이 없으면 현재 doc을 clips.json으로 즉시 저장
+        stats.json = 'created';
+        backPush = true;
+      }
+    } catch (e) {
+      stats.error = (e && e.message) ? e.message : String(e);
+    } finally {
+      syncPulling = false;
+    }
+    if (backPush && !stats.error) {
+      stats.pushed = await syncWriteDocNow({ silent: true });
+      if (!stats.pushed) stats.error = stats.error || 'write';
+    }
+    if (needRefresh) syncAfterPullRefresh();
+    updateSyncUi();
+    return stats;
+  }
+
+  function syncAfterPullRefresh() {
+    try { renderList(); } catch (e) { }
+    try {
+      if (ui.tab === 'clip' && editClipId) {
+        loadEditClip(editClipId).catch(() => { });
+      } else if (study.clip) {
+        reloadStudyVideo().catch(() => { });
+      }
+    } catch (e) { }
+    try { updateListStatus(); } catch (e) { }
+  }
+
+  // persist() 가 불릴 때마다 1200ms 디바운스로 폴더 clips.json 자동 저장
+  function syncSchedulePush() {
+    if (!syncHandle || syncPulling) return;
+    if (syncPushTimer) clearTimeout(syncPushTimer);
+    syncPushTimer = setTimeout(() => {
+      syncPushTimer = 0;
+      if (!syncHandle || syncPulling) return;
+      syncWriteDocNow({ silent: true });
+    }, 1200);
+  }
+
+  async function syncConnect() {
+    if (!syncSupported()) { toast('이 브라우저는 폴더 연결(자동 저장)을 지원하지 않습니다. "폴더 한 번에 불러오기"를 사용하세요.', 3400); return; }
+    if (syncBusy) return;
+    let handle = null;
+    try {
+      handle = await window.showDirectoryPicker({ id: 'bu-sync-folder', mode: 'readwrite' });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      toast('폴더를 열지 못했습니다: ' + ((e && e.message) || e), 3400);
+      return;
+    }
+    if (!handle) return;
+    syncBusy = true;
+    try {
+      const perm = await syncCheckPerm(handle, true);
+      if (perm !== 'granted') { toast('동기화 폴더에 쓰기 권한이 필요합니다.', 3200); return; }
+      syncHandle = handle; syncPendingHandle = null;
+      syncDirName = handle.name || '동기화 폴더';
+      syncLastSaveHM = '';
+      await syncStore('set', handle);
+      closeFileMenu();
+      updateSyncUi();
+      const st = await syncPullFromFolder({ reason: 'connect' });
+      updateSyncUi();
+      toast(syncSummaryText(st, 'connect'), 3800);
+    } finally { syncBusy = false; }
+  }
+
+  async function syncReconnect() {
+    const handle = syncHandle || syncPendingHandle;
+    if (!handle) return syncConnect();
+    if (!syncSupported()) return;
+    if (syncBusy) return;
+    syncBusy = true;
+    try {
+      const perm = await syncCheckPerm(handle, true);
+      if (perm !== 'granted') { toast('동기화 폴더 권한이 허용되지 않았습니다.', 3000); return; }
+      syncHandle = handle; syncPendingHandle = null;
+      syncDirName = handle.name || syncDirName || '동기화 폴더';
+      await syncStore('set', handle);
+      updateSyncUi();
+      const st = await syncPullFromFolder({ reason: 'reconnect' });
+      updateSyncUi();
+      toast(syncSummaryText(st, 'connect'), 3800);
+    } finally { syncBusy = false; }
+  }
+
+  async function syncPullManual() {
+    if (!syncHandle) { if (syncPendingHandle) return syncReconnect(); return; }
+    if (syncBusy) return;
+    syncBusy = true;
+    try {
+      const perm = await syncCheckPerm(syncHandle, true);
+      if (perm !== 'granted') { toast('동기화 폴더 권한이 필요합니다.', 3000); return; }
+      const st = await syncPullFromFolder({ reason: 'manual' });
+      updateSyncUi();
+      toast(syncSummaryText(st, 'pull'), 3800);
+    } finally { syncBusy = false; }
+  }
+
+  async function syncPushManual() {
+    if (!syncHandle) { if (syncPendingHandle) return syncReconnect(); return; }
+    if (syncBusy) return;
+    syncBusy = true;
+    try {
+      const perm = await syncCheckPerm(syncHandle, true);
+      if (perm !== 'granted') { toast('동기화 폴더 권한이 필요합니다.', 3000); return; }
+      if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = 0; }
+      const ok = await syncWriteDocNow({ silent: false });
+      if (ok) toast('동기화 폴더에 저장됨 — clips.json (클립 ' + doc.clips.length + '개)', 3000);
+    } finally { syncBusy = false; }
+  }
+
+  async function syncDisconnect() {
+    if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = 0; }
+    // 폴더 안 파일은 절대 삭제하지 않고 연결(핸들)만 끊는다
+    syncHandle = null; syncPendingHandle = null; syncDirName = ''; syncLastSaveHM = '';
+    try { await syncStore('del'); } catch (e) { }
+    updateSyncUi();
+    toast('동기화 폴더 연결을 해제했습니다. 폴더 안 파일은 지우지 않았습니다.', 3200);
+  }
+
+  // 페이지 로드 시 저장된 폴더 핸들 복원 — granted면 조용히 자동 연결+풀, prompt면 "다시 연결" 칩 표시
+  async function syncRestore() {
+    if (!syncSupported()) { updateSyncUi(); return; }
+    let handle = null;
+    try { handle = await syncStore('get'); } catch (e) { handle = null; }
+    if (!handle || typeof handle.queryPermission !== 'function') { updateSyncUi(); return; }
+    let p = 'denied';
+    try { p = await handle.queryPermission({ mode: 'readwrite' }); } catch (e) { p = 'denied'; }
+    if (p === 'granted') {
+      syncHandle = handle; syncPendingHandle = null;
+      syncDirName = handle.name || '동기화 폴더';
+      updateSyncUi();
+      const st = await syncPullFromFolder({ reason: 'restore' });
+      updateSyncUi();
+      if (st && st.videosAdded) toast('동기화 폴더에서 영상 ' + st.videosAdded + '개를 불러왔습니다.', 2600);
+    } else {
+      syncPendingHandle = handle;
+      syncDirName = handle.name || '동기화 폴더';
+      updateSyncUi();
+    }
+  }
+
+  // 모바일/미지원 브라우저: 폴더를 한 번 골라 clips.json + 모든 mp4 불러오기 (input webkitdirectory)
+  function syncRelPath(f) { return String((f && (f.webkitRelativePath || f.name)) || ''); }
+  async function syncImportFolderFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const jsonCands = files.filter((f) => String(f.name || '').toLowerCase() === 'clips.json')
+      .sort((a, b) => syncRelPath(a).split('/').length - syncRelPath(b).split('/').length);
+    const vids = files.filter((f) => /\.(mp4|m4v|mov)$/i.test(String(f.name || '')) && !/(^|\/)\._/.test(syncRelPath(f)));
+    let jsonText = null;
+    for (const jf of jsonCands) {
+      try { const t = await jf.text(); JSON.parse(t); jsonText = t; break; } catch (e) { }
+    }
+    // 1) 영상 먼저 연결 + 기기(IndexedDB)에 저장 — 다음에 앱을 열어도 재생되도록
+    let vAdded = 0, vSkip = 0, vUnsaved = 0;
+    for (const f of vids) {
+      const key = String(f.name || '').toLowerCase();
+      const old = videoIndex.get(key);
+      if (old && old.size === f.size) { vSkip++; continue; }
+      addVideoToIndex(f.name, f, f.size);
+      if (db) { try { await saveVideoBlob({ name: f.name, size: f.size, addedAt: nowIso(), blob: f }); } catch (e) { vUnsaved++; } }
+      else vUnsaved++;
+      vAdded++;
+    }
+    // 2) clips.json 병합
+    let js = null;
+    if (jsonText) {
+      try {
+        const parsed = JSON.parse(jsonText);
+        const incoming = Array.isArray(parsed) ? { schemaVersion: 1, clips: parsed, groups: [] } : parsed;
+        if (!incoming || !Array.isArray(incoming.clips)) throw new Error('clips 배열이 없습니다');
+        js = mergeDocs(doc, incoming);
+        await persist();
+      } catch (e) {
+        toast('폴더의 clips.json을 읽지 못했습니다: ' + ((e && e.message) || e), 3600);
+      }
+    }
+    try { renderList(); } catch (e) { }
+    if (ui.tab === 'clip' && editClipId) { try { await loadEditClip(editClipId); } catch (e) { } }
+    else if (study.clip && (vAdded || js)) { try { await reloadStudyVideo(); } catch (e) { } }
+    const parts = [];
+    if (js) parts.push('clips.json 병합: 추가 ' + js.added + ' · 갱신 ' + js.updated + ' · 유지 ' + js.kept);
+    if (vAdded) parts.push('mp4 ' + vAdded + '개 연결' + (vUnsaved ? ' (' + vUnsaved + '개는 기기 저장 실패 — 이번 세션만 재생)' : ''));
+    if (vSkip) parts.push('이미 있던 mp4 ' + vSkip + '개 건너뜀');
+    if (!jsonCands.length) parts.push('clips.json 없음');
+    if (!parts.length) parts.push('mp4 파일이 없습니다');
+    syncInfo = '폴더 일괄 불러오기: ' + parts.join(' · ');
+    try { updateListStatus(); } catch (e) { }
+    toast(syncInfo, 4200);
   }
 
   async function init() {
@@ -8727,6 +9255,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     stVideoCtl = eVideoCtl; // 같은 영상 플레이어
 
     applyStaticUi();
+    updateSyncUi();
     wireEvents();
     wireCutModal();
     renderList();
@@ -8734,6 +9263,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     registerSW();
     switchTab(ui.tab || 'list', { noScroll: true });
     setTimeout(tryRemoteDataMerge, 300);
+    // 저장된 동기화 폴더 핸들이 있고 권한이 남아 있으면 조용히 자동 연결 + 풀
+    syncRestore().catch(() => { });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
