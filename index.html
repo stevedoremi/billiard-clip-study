@@ -5484,11 +5484,34 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     }
     setGridOn(next);
   }
+  function moveGridLoupeToBall(ball) {
+    const clip = currentEditClip();
+    if (!clip || !ball || !clip.setup || !clip.setup[ball]) { gridLoupeUV = { u: 0.5, v: 0.5 }; return; }
+    const sz = gridCanvasSize();
+    const g = gridGeometry(sz[0], sz[1], clip, $('#eVideo'));
+    if (g && g.Hinv && g.crect && g.crect.w > 2 && g.crect.h > 2) {
+      const mm = clip.setup[ball];
+      const px = applyH(g.Hinv, num(mm[0], 0) / GRID_MM_PER_PT, num(mm[1], 0) / GRID_MM_PER_PT);
+      if (px && isFinite(px[0]) && isFinite(px[1])) {
+        const u = (px[0] - g.crect.x) / g.crect.w;
+        const v = (px[1] - g.crect.y) / g.crect.h;
+        if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+          gridLoupeUV = { u: u, v: v };
+          return;
+        }
+      }
+    }
+    gridLoupeUV = { u: 0.5, v: 0.5 };
+  }
   function setGridPlaceMode(mode) {
     gridPlaceMode = (mode === 'cue' || mode === 'red' || mode === 'yellow') ? mode : 'off';
-    if (gridPlaceMode !== 'off') gridSelCorner = -1;
+    if (gridPlaceMode !== 'off') {
+      gridSelCorner = -1;
+      moveGridLoupeToBall(gridPlaceMode);
+    }
     updateGridUi();
-    if (gridPlaceMode !== 'off') toast((DRAW_BALL_LABEL[gridPlaceMode] || gridPlaceMode) + ' 찍어 옮기기 — 영상 위를 탭하세요', 2200);
+    drawVideoGrid();
+    if (gridPlaceMode !== 'off') toast((DRAW_BALL_LABEL[gridPlaceMode] || gridPlaceMode) + ' — 돋보기 안 실시간 · 바깥 미세 조정 후 떼면 배치', 2200);
   }
   function toggleGridLongEdge() {
     const clip = currentEditClip();
@@ -5702,8 +5725,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       const nextMap = { cue: 'red', red: 'yellow', yellow: 'off' };
       const prevShort = GRID_BALL_SHORT[ball] || ball;
       gridPlaceMode = nextMap[ball] || 'off';
-      if (gridPlaceMode === 'off') gridHoverPt = null;
-      resetGridLoupeCenter();
+      if (gridPlaceMode === 'off') { gridHoverPt = null; resetGridLoupeCenter(); }
+      else moveGridLoupeToBall(gridPlaceMode);
       updateGridUi();
       drawVideoGrid();
       const nextMsg = gridPlaceMode !== 'off' ? (' · 다음: ' + (GRID_BALL_SHORT[gridPlaceMode] || '')) : ' · 배치 완료';
