@@ -9497,7 +9497,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       syncSetDot($('#syncChipDot'), connected ? 'on' : 'need');
       if (chipText) chipText.textContent = connected
         ? ('동기화 폴더 · ' + (syncDirName || ''))
-        : ((syncPendingHandle.name || syncDirName || '동기화 폴더') + ' · 다시 연결');
+        : (((syncPendingHandle && syncPendingHandle.name) || syncDirName || '동기화 폴더') + ' · 다시 연결');
     }
   }
   function closeFileMenu() { const fm = $('#fileMenu'); if (fm) fm.open = false; }
