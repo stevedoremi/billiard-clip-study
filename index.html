@@ -121,7 +121,7 @@ main {
 .clip-top-index { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .clip-top-actions { flex: none; display: flex; align-items: center; gap: 6px; }
 .clip-top-mode { flex: none; }
-.clip-top-mode button { min-height: 34px; height: 34px; padding: 0 12px; font-size: 13px; }
+.clip-top .seg.clip-top-mode button { min-height: 34px; height: 34px; padding: 0 12px; font-size: 13px; }
 /* 통합 ✎ 토글 (상단바 오른쪽 끝 34×34 아이콘 버튼 — 켜지면 강조색으로 편집 중임을 표시) */
 .btn.sm.panel-edit-toggle {
   flex: none;
@@ -1048,16 +1048,14 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   height: 100%;
 }
 /* 세로 배치도(90°/270°): 영상은 넓게(1.85fr) · 배치도는 세로 비율에 맞춘 좁은 칸(1fr).
-   두 패널 모두 켜졌을 때 배치도 칸은 영상 상자와 높이가 같아지도록 남은 높이를 그대로 채운다(검은 좌우 여백 제거). */
+   두 패널 모두 켜졌을 때 배치도 칸 높이 = 영상 상자 높이(16:9)가 되도록 비율을 맞춘다:
+   배치도 칸 폭 = 영상 칸 폭 ÷ 1.85 → 높이 = 폭 × 16.65/16 = 1.85×폭×9/16 = 영상 높이와 정확히 같음. */
 @media (min-width: 720px) {
   .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) {
     grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   }
   .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) .tablewrap {
-    aspect-ratio: auto;
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
+    aspect-ratio: 16 / 16.65;
   }
 }
 .panel-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
