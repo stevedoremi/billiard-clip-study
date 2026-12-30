@@ -6892,20 +6892,22 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       ctx.quadraticCurveTo(g.c2[0], g.c2[1], g.b[0], g.b[1]);
       ctx.stroke();
     };
-    ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = selected ? 7.5 : 6; path();
-    ctx.strokeStyle = col; ctx.lineWidth = selected ? 4.2 : 3.1; path();
+    // 얇고 반투명하게 그려 선 뒤의 공이 또렷하게 보이도록 함
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = selected ? 3.8 : 2.8; path();
+    ctx.globalAlpha = selected ? 0.72 : 0.56;
+    ctx.strokeStyle = col; ctx.lineWidth = selected ? 2.2 : 1.7; path();
     // 화살표 머리 (p2 방향 — 치는 방향이 읽힌다)
     const tx = g.b[0] - g.c2[0], ty = g.b[1] - g.c2[1];
     const tl = Math.hypot(tx, ty);
     if (tl > 1.5) {
       const ux = tx / tl, uy = ty / tl;
-      const ah = selected ? 15 : 13, aw = ah * 0.46;
+      const ah = selected ? 11 : 9.5, aw = ah * 0.44;
       ctx.beginPath();
       ctx.moveTo(g.b[0], g.b[1]);
       ctx.lineTo(g.b[0] - ux * ah - uy * aw, g.b[1] - uy * ah + ux * aw);
       ctx.lineTo(g.b[0] - ux * ah + uy * aw, g.b[1] - uy * ah - ux * aw);
       ctx.closePath();
-      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.fillStyle = col; ctx.fill();
     }
     ctx.restore();
@@ -7245,7 +7247,28 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (!ln) return;
     if (d.kind === 'p1' || d.kind === 'p2' || d.kind === 'via') {
       const uv = annotPxToUv(cr, pt[0] + (d.offX || 0), pt[1] + (d.offY || 0));
-      if (d.kind === 'p1') ln.p1 = uv; else if (d.kind === 'p2') ln.p2 = uv; else ln.via = uv;
+      if (d.kind === 'p1' || d.kind === 'p2') {
+        const oldEnd = d.kind === 'p1' ? ln.p1 : ln.p2;
+        const anchor = d.kind === 'p1' ? ln.p2 : ln.p1;
+        if (ln.via && oldEnd && anchor) {
+          const ap = annotUvToPx(cr, anchor), op = annotUvToPx(cr, oldEnd), np = annotUvToPx(cr, uv), vp = annotUvToPx(cr, ln.via);
+          const odx = op[0] - ap[0], ody = op[1] - ap[1], olen = Math.hypot(odx, ody);
+          const ndx = np[0] - ap[0], ndy = np[1] - ap[1], nlen = Math.hypot(ndx, ndy);
+          if (olen >= 1e-3 && nlen >= 1e-3) {
+            const oux = odx / olen, ouy = ody / olen, opx = -ouy, opy = oux;
+            const rx = vp[0] - ap[0], ry = vp[1] - ap[1];
+            const t = (rx * oux + ry * ouy) / olen;
+            const dv = (rx * opx + ry * opy) / olen;
+            const nux = ndx / nlen, nuy = ndy / nlen, npx = -nuy, npy = nux;
+            ln.via = annotPxToUv(cr, ap[0] + nux * (t * nlen) + npx * (dv * nlen), ap[1] + nuy * (t * nlen) + npy * (dv * nlen));
+          } else {
+            ln.via = annotPxToUv(cr, (ap[0] + np[0]) * 0.5, (ap[1] + np[1]) * 0.5);
+          }
+        }
+        if (d.kind === 'p1') ln.p1 = uv; else ln.p2 = uv;
+      } else {
+        ln.via = uv;
+      }
     } else if (d.kind === 'body') {
       // 선 근처를 끌면 곡선점(via)이 포인터 이동량만큼 함께 움직이며 부드럽게 굽는다
       const dx = (pt[0] - d.lx) / (cr.w || 1), dy = (pt[1] - d.ly) / (cr.h || 1);
