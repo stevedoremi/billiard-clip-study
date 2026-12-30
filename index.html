@@ -2433,6 +2433,10 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 
   /* ---------------- 영상 위 8×4 원근 격자 helpers (homography · content rect) ---------------- */
   const GRID_LONG_PTS = 8, GRID_SHORT_PTS = 4, GRID_MM_PER_PT = 355;
+  // 4모서리 색 매칭 팔레트 — 영상 격자 모서리와 B 테이블 배치도의 같은 번호 모서리가 같은 색.
+  // 1 빨강 · 2 파랑 · 3 초록 · 4 주황 (번호 배지 글자색은 배경 대비가 큰 쪽으로)
+  const GRID_CORNER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b'];
+  const GRID_CORNER_INK = ['#ffffff', '#ffffff', '#111214', '#111214'];
   // 영상 정규화 좌표(0..1) 4모서리 정리 — 최대 4개, 각 0..1 클램프, 소수 5자리
   function normalizeVideoCorners(arr) {
     if (!Array.isArray(arr)) return [];
@@ -2605,6 +2609,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
      - 상태(AW·AH·corn·H·Hi·RP 등)는 이 함수 안에만 있어 앱의 다른 변수와 겹치지 않는다.
      ===================================================================== */
   const AUTO_TABLE_MAX_DIM = 640; // 검출용으로 줄여 그리는 프레임의 최대 변 길이(px)
+  const BALL_DETECT_MAX_DIM = 960; // 공은 작아서(반지름 몇 px) 공 찾기만 더 큰 프레임으로 그린다
   const TableBallAuto = (function () {
     'use strict';
     const RECT = [[0, 0], [8, 0], [8, 4], [0, 4]];
@@ -2654,9 +2659,10 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         else if (mx === g) h = 60 * ((b - r) / dl + 2);
         else h = 60 * ((r - g) / dl + 4);
       }
-      if (s < .22 && vv > .72) return 1;              // 흰공
-      if (s > .45 && vv > .55 && h > 38 && h < 75) return 2; // 노란공
-      if (s > .5 && vv > .3 && (h < 15 || h > 345)) return 3; // 빨간공
+      // 실제 방송·휴대폰 조명을 넉넉히 수용: 약간 노란끼 도는 흰공 · 살짝 어두운 빨간공 · 조명 반사 있는 노란공
+      if (s < .32 && vv > .58) return 1;                          // 흰공
+      if (s > .38 && vv > .42 && h > 30 && h < 85) return 2;      // 노란공
+      if (s > .42 && vv > .22 && (h < 22 || h > 338)) return 3;   // 빨간공
       return 0;
     }
     function fitLine(pts, P0, P1) {
@@ -3041,10 +3047,14 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       return { uL, uR, wT, wB };
     }
     function estRP() {
+      // 공 반지름 30.75mm = 0.0866pt — 현재 격자 중심(GX/GY 중점)의 실제 스케일로 px 반지름을 구한다.
+      // (고정 좌표 3.95,2 가 아니라 gridDstForRange의 dst로 만들어진 Hi와 현재 격자 중심을 쓴다 — 부분 격자·'23'·회전도 반영)
       if (!Hi) return 8;
       const cx = (GX0 + GX1) / 2, cy = (GY0 + GY1) / 2;
       const c = [warp(Hi, cx - .05, cy), warp(Hi, cx + .05, cy), warp(Hi, cx, cy - .05), warp(Hi, cx, cy + .05)];
-      return Math.max(4, .0866 * Math.max(dist(c[0], c[1]), dist(c[2], c[3])) / .1);
+      const pxPerPt = Math.max(dist(c[0], c[1]), dist(c[2], c[3])) / .1;
+      if (!isFinite(pxPerPt) || !(pxPerPt > 0)) return 8;
+      return Math.max(4, Math.min(64, .0866 * pxPerPt));
     }
 
     /* ---- 천 색 샘플링: v3 원본의 중앙 30%×30% 중앙값을 우선 쓰되,
@@ -3172,6 +3182,19 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       }
       return nc;
     }
+    // TGT RGB 거리만으로 공 색 마스크를 만든다 — cls(색상 분류)가 0개여도 후보를 잃지 않게
+    function mkMaskTGT(d, B, q, th) {
+      const nc = new Uint8Array(AW * AH), t = TGT[q], t2 = th * th;
+      for (let y = B[1]; y <= B[3]; y++) {
+        for (let x = B[0]; x <= B[2]; x++) {
+          const w = warp(H, x, y);
+          if (w[0] < GX0 - .12 || w[0] > GX1 + .12 || w[1] < GY0 - .12 || w[1] > GY1 + .12) continue;
+          const i = (y * AW + x) * 4, a = d[i] - t[0], b = d[i + 1] - t[1], c = d[i + 2] - t[2];
+          if (a * a + b * b + c * c < t2) nc[y * AW + x] = 1;
+        }
+      }
+      return nc;
+    }
     function maskBlobs(d, nc, B, rp, sd, N) {
       const W1 = AW + 1, bl = [];
       for (let it = 0; it < (N || 3); it++) {
@@ -3205,7 +3228,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       }
       cand.sort((p, q) => q[0] - p[0]); const bl = [];
       for (const c of cand) {
-        if (bl.length >= 3) break; if (c[0] < 25) break;
+        if (bl.length >= 6) break; if (c[0] < 18) break;
         if (bl.some((b) => Math.hypot(b.p[0] - c[1], b.p[1] - c[2]) < rp * 3)) continue;
         let p = [c[1], c[2]]; const col = colAt(d, p, rp * .5); let sx = 0, sy = 0, n = 0;
         for (let y = Math.max(0, p[1] - rp * 1.3 | 0); y <= Math.min(AH - 1, p[1] + rp * 1.3); y++) for (let x = Math.max(0, p[0] - rp * 1.3 | 0); x <= Math.min(AW - 1, p[0] + rp * 1.3); x++) {
@@ -3246,6 +3269,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       for (let m = 0; m < 5; m++) (tryMethod(F0, m).bl || []).forEach(add);
       const CM = clothCells(F0, B), CMg = clothIn(F0, B), sd = Math.max(3, rp * 2 | 0);
       [1, 2, 3].forEach((c) => maskBlobs(F0, mkMask(F0, B, CM, CMg, 0, 0, c), B, rp, sd, 3).forEach(add));
+      // 색상 분류(cls)가 0개여도 TGT RGB 거리 매칭만으로 흰·노랑·빨강 후보를 뽑아 보탠다
+      [0, 1, 2].forEach((q) => maskBlobs(F0, mkMaskTGT(F0, B, q, 85), B, rp, sd, 3).forEach(add));
       return out;
     }
     // 다음 프레임에서 같은 색 덩어리의 새 위치를 찾는다(v3 findC — 다중 프레임 움직임 일치도 계산용)
@@ -3270,20 +3295,29 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       for (let k = 0; k < xs.length; k++) if (Math.hypot(xs[k] - bc[0], ys[k] - bc[1]) < 1.5 * g) { sx += xs[k]; sy += ys[k]; n++; }
       return n >= 4 ? [sx / n, sy / n] : null;
     }
+    function nearBallCol(r, g, b) {
+      for (let q = 0; q < 3; q++) {
+        const t = TGT[q];
+        if ((r - t[0]) ** 2 + (g - t[1]) ** 2 + (b - t[2]) ** 2 < 8100) return true; // 90 이내 → 흔·노랑·빨강 공 색
+      }
+      return false;
+    }
     function candScore(F, c) {
       const rp = RP, col = c.col, N = F.length, d0 = F[0]; let n = 0, t = 0;
       for (let y = Math.max(0, c.p[1] - rp * 1.1 | 0); y <= Math.min(AH - 1, c.p[1] + rp * 1.1); y++) {
         for (let x = Math.max(0, c.p[0] - rp * 1.1 | 0); x <= Math.min(AW - 1, c.p[0] + rp * 1.1); x++) {
           if (Math.hypot(x - c.p[0], y - c.p[1]) > rp * 1.1) continue;
           t++; const i = (y * AW + x) * 4;
-          if ((d0[i] - col[0]) ** 2 + (d0[i + 1] - col[1]) ** 2 + (d0[i + 2] - col[2]) ** 2 < 2025) n++;
+          if ((d0[i] - col[0]) ** 2 + (d0[i + 1] - col[1]) ** 2 + (d0[i + 2] - col[2]) ** 2 < 3025) n++;
         }
       }
-      let pos = c.p.slice(), found = 0, jumps = 0;
+      // 다중 프레임 일치도: 각 프레임을 후보 원위치 주변(R)에서 독립 검색한다.
+      // (이어서 끌고 가면 먼 시점 프레임 간격이 커져 '점프'로 오산되므로 원위치 기준 — 정지한 공은 항상 발견된다)
+      let found = 0, jumps = 0;
       const R = Math.max(rp * 5, AW * .12);
       for (let k = 1; k < N; k++) {
-        const q = findC(F[k], col, pos, R, 55, 0, pos);
-        if (q && inTab(q)) { if (dist(q, pos) > R * .7) jumps++; found++; pos = q; }
+        const q = findC(F[k], col, c.p, R, 65, 0, c.p);
+        if (q && inTab(q)) { if (dist(q, c.p) > R * .7) jumps++; found++; }
       }
       const pur = [0, 0, 0]; let tt = 0;
       for (let y = Math.max(0, c.p[1] - rp * .8 | 0); y <= Math.min(AH - 1, c.p[1] + rp * .8); y++) {
@@ -3292,23 +3326,26 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           tt++; const i = (y * AW + x) * 4, k = cls(d0[i], d0[i + 1], d0[i + 2]); if (k) pur[k - 1]++;
         }
       }
+      // 링 주변: v3의 '파랑 천' 전용 휴리스틱을 없애고 '주변이 공 색이 아닌 배경(천·쿠션·나무)인가'로 일반화.
+      // (초록 천 앱 기본 테이블에서 ring이 0이 되어 모든 후보에 5점 페널티가 붙어 '못 찾음'이 선택되는 문제 해결)
       let rb = 0, rn = 0, sim = 0;
-      for (const f of [1.5, 2.1]) {
+      for (const f of [1.8, 2.4]) {
         for (let a = 0; a < 16; a++) {
           const x = Math.round(c.p[0] + Math.cos(a * Math.PI / 8) * rp * f), y = Math.round(c.p[1] + Math.sin(a * Math.PI / 8) * rp * f);
           if (x < 0 || y < 0 || x >= AW || y >= AH) continue;
-          rn++; const i = (y * AW + x) * 4, mx = Math.max(d0[i], d0[i + 1], d0[i + 2]), mn = Math.min(d0[i], d0[i + 1], d0[i + 2]);
-          if ((d0[i] - col[0]) ** 2 + (d0[i + 1] - col[1]) ** 2 + (d0[i + 2] - col[2]) ** 2 < 2025) sim++;
-          if (mx > 40 && 1 - mn / mx > .35) { const h = hueOf(d0[i], d0[i + 1], d0[i + 2]); if (h > 180 && h < 260) rb++; }
+          rn++; const i = (y * AW + x) * 4;
+          if ((d0[i] - col[0]) ** 2 + (d0[i + 1] - col[1]) ** 2 + (d0[i + 2] - col[2]) ** 2 < 3025) sim++;
+          if (!nearBallCol(d0[i], d0[i + 1], d0[i + 2])) rb++;
         }
       }
       // 단일 프레임이면 움직임 일치도를 알 수 없으므로 중립값(0.45)을 준다
-      const tf = N > 1 ? Math.max(0, found / (N - 1) - .3 * jumps / (N - 1)) : 0.45;
+      const tf = N > 1 ? Math.max(0, found / (N - 1) - .15 * jumps / (N - 1)) : 0.45;
       return { fill: t ? n / t : 0, tf, pur: pur.map((v) => tt ? v / tt : 0), ring: rn ? rb / rn : 0, iso: rn ? 1 - sim / rn : 0 };
     }
     function pickBalls(cs, sc) {
       const dd = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-      const cost = (i, q) => i < 0 ? 6 : dd(cs[i].col, TGT[q]) / 12100 + .5 * (1 - Math.min(1, sc[i].fill / .35)) + .8 * (1 - sc[i].tf) + 2 * (1 - Math.min(1, sc[i].pur[q] / .35)) + 5 * (1 - Math.min(1, sc[i].ring / .85)) + 3 * (1 - Math.min(1, sc[i].iso / .9)), tr = [], n = cs.length, m = RP * 3;
+      // 못 찾음 페널티 5 — 진짜 공(≈0.3~1.5)은 확실히 뽑되, 주변까지 공 색인 불량 후보(링·고립도 페널티)는 비우도록 균형.
+      const cost = (i, q) => i < 0 ? 5 : dd(cs[i].col, TGT[q]) / 12100 + .5 * (1 - Math.min(1, sc[i].fill / .35)) + .6 * (1 - sc[i].tf) + 1.5 * (1 - Math.min(1, sc[i].pur[q] / .35)) + 5 * (1 - Math.min(1, sc[i].ring / .85)) + 3 * (1 - Math.min(1, sc[i].iso / .9)), tr = [], n = cs.length, m = RP * 1.95; // 접촉한 두 공(중심 간 2R)도 허용 — 3R은 서로 붙은 공을 탈락시켰다
       const far = (a, b) => a < 0 || b < 0 || dist(cs[a].p, cs[b].p) >= m;
       for (let a = -1; a < n; a++) for (let b = -1; b < n; b++) for (let c = -1; c < n; c++) {
         if ((a >= 0 && (a === b || a === c)) || (b >= 0 && b === c)) continue;
@@ -3324,10 +3361,10 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       const cs = candidates(F[0]);
       const sc = cs.map((c) => candScore(F, c));
       const tr = pickBalls(cs, sc);
-      const out = { RP, nCand: cs.length, total: tr.length, k: 0, balls: [null, null, null], miss: [], dbg: '' };
+      const out = { RP, nCand: cs.length, total: tr.length, k: 0, frames: F.length, balls: [null, null, null], miss: [], dbg: '' };
       if (!tr.length) {
         out.miss = BALL_NAMES.slice();
-        out.dbg = '공 반지름 추정 ' + RP.toFixed(1) + 'px, 후보 ' + cs.length + '개 (3개 조합을 만들지 못함)';
+        out.dbg = '공 반지름 추정 ' + RP.toFixed(1) + 'px, 후보 ' + cs.length + '개, 프레임 ' + F.length + '장 (3개 조합을 만들지 못함)';
         return out;
       }
       const k = bm % tr.length; bm++;
@@ -3335,7 +3372,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       out.k = k;
       pick.ix.forEach((i, q) => { if (i < 0) out.miss.push(BALL_NAMES[q]); });
       out.balls = pick.ix.map((i) => (i >= 0 ? cs[i].p.slice() : null));
-      out.dbg = '공 반지름 추정 ' + RP.toFixed(1) + 'px, 후보 ' + cs.length + '개, 조합 ' + (k + 1) + '/' + tr.length + ' · ' +
+      out.dbg = '공 반지름 추정 ' + RP.toFixed(1) + 'px, 후보 ' + cs.length + '개, 프레임 ' + F.length + '장, 조합 ' + (k + 1) + '/' + tr.length + ' · ' +
         pick.ix.map((i, q) => (i < 0 ? BALL_NAMES[q] + ': 못 찾음' : BALL_NAMES[q] + ': 채움 ' + sc[i].fill.toFixed(2) + ', 이동 일치 ' + sc[i].tf.toFixed(2))).join(' · ');
       return out;
     }
@@ -3752,6 +3789,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       this.draw();
     }
     setGridOn(on) { this.gridOn = !!on; this.draw(); }
+    render() { this.draw(); } // 즉시 다시 그리기(↺ 90°·장축 전환·범위 변경 뒤 B 테이블 갱신)
     setDrawMode(on) {
       this.drawMode = !!on;
       this.preview = null;
@@ -4256,8 +4294,15 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       for (let i = 0; i <= 8; i++) { const x = W * i / 8; dia(x, -DIA); dia(x, H + DIA); }
       for (let i = 0; i <= 4; i++) { const y = H * i / 4; dia(-DIA, y); dia(W + DIA, y); }
       // 8×4 격자선(원본 테이블 2840×1420mm, 355mm 간격) — 영상 위 원근 격자와 1:1 대조 (gridOn일 때만)
+      const step = GRID_MM_PER_PT; // 355mm — 영상 격자 pt(0..8 × 0..4)와 같은 좌표계
+      const vv = (this.clip && this.clip.video) || {};
+      const gl = vv.gridLongEdge === '23' ? '23' : '12';
+      const range = normalizeGridRange(vv.gridRange);
+      const dst = gridDstForRange(gl, range);
+      const rFull = range.x0 === 0 && range.x1 === GRID_LONG_PTS && range.y0 === 0 && range.y1 === GRID_SHORT_PTS;
+      const rcx = ((range.x0 + range.x1) / 2) * step;
+      const rcy = ((range.y0 + range.y1) / 2) * step;
       if (this.gridOn) {
-        const step = 355;
         const thinW = Math.max(1.2 * px, 1.5);
         const ctrW = Math.max(2.2 * px, 2.4);
         ctx.save();
@@ -4273,13 +4318,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         seg(4 * step, 0, 4 * step, H);
         seg(0, 2 * step, W, 2 * step);
         ctx.restore();
-        // 부분 범위일 때: B 테이블 위 해당 영역 테두리를 은은한 노란 점선으로 강조 (영상의 부분 격자와 대응 — 보기 전용에서도 표시)
-        const gl = (this.clip && this.clip.video && this.clip.video.gridLongEdge === '23') ? '23' : '12';
-        const range = normalizeGridRange(this.clip && this.clip.video && this.clip.video.gridRange);
-        const dst = gridDstForRange(gl, range);
-        const rFull = range.x0 === 0 && range.x1 === GRID_LONG_PTS && range.y0 === 0 && range.y1 === GRID_SHORT_PTS;
-        const rcx = ((range.x0 + range.x1) / 2) * step;
-        const rcy = ((range.y0 + range.y1) / 2) * step;
+        // 부분 범위일 때: B 테이블 위 해당 영역 테두리를 은은한 노란 점선으로 강조 (영상의 부분 격자와 대응)
         if (!rFull) {
           ctx.save();
           ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -4298,42 +4337,59 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           ctx.stroke();
           ctx.restore();
         }
-        // B 테이블 대응 모서리 1, 2, 3, 4 배지는 편집(interactive) 테이블에만 표시 (보기 전용일 때 미표시)
-        if (this.interactive) {
-        const br = Math.max(28, 11 * px);
-        for (let i = 0; i < dst.length; i++) {
-          const cx = dst[i][0] * step;
-          const cy = dst[i][1] * step;
-          // 모서리 바깥쪽(영역 중심 반대편)으로 오프셋 → 라사지 코너가 가려지지 않게
-          const ox = cx > rcx ? 98 : (cx < rcx ? -98 : 0);
-          const oy = cy > rcy ? 98 : (cy < rcy ? -98 : 0);
-          ctx.save();
-          ctx.translate(cx + ox, cy + oy);
-          if (this.rot) ctx.rotate(-this.rot * Math.PI / 180);
-          ctx.beginPath();
-          ctx.arc(0, 0, br, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffd21f';
-          ctx.fill();
-          ctx.lineWidth = Math.max(2, 1.5 * px);
-          ctx.strokeStyle = 'rgba(0,0,0,.78)';
-          ctx.stroke();
-          ctx.font = 'bold ' + Math.round(br * 1.25) + 'px system-ui, -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#111214';
-          ctx.fillText(String(i + 1), 0, 1);
-          ctx.restore();
-          // 실제 모서리 좌표에 작은 십자 표시
-          ctx.save();
-          ctx.strokeStyle = '#ffd21f';
-          ctx.lineWidth = Math.max(2, 1.8 * px);
-          ctx.beginPath();
-          ctx.moveTo(cx - 22, cy); ctx.lineTo(cx + 22, cy);
-          ctx.moveTo(cx, cy - 22); ctx.lineTo(cx, cy + 22);
-          ctx.stroke();
-          ctx.restore();
-        }
-        }
+      }
+      // 영상 격자 4모서리 ↔ B 테이블 대응 모서리 1:1 색 매칭 배지
+      // (1 빨강 · 2 파랑 · 3 초록 · 4 주황) — 항상 gridDstForRange(gl, gridRange)의 [0,1,2,3] 좌표에 고정.
+      // gridLongEdge('12'/'23')·↺ 90°·gridRange·테이블 회전(tableOrient)에 따라 영상의 색 모서리와 함께 움직인다.
+      // gridOn일 때, 또는 편집(interactive) 중 영상 모서리 4개가 잡혀 있으면 표시 — 읽기 전용 학습 화면에서는 숨김.
+      const showCorners = !!this.gridOn || (this.interactive && Array.isArray(vv.corners) && vv.corners.length >= 4);
+      if (showCorners) {
+          const br = Math.max(28, 11 * px);
+          for (let i = 0; i < dst.length; i++) {
+            const cx = dst[i][0] * step;
+            const cy = dst[i][1] * step;
+            const col = GRID_CORNER_COLORS[i], ink = GRID_CORNER_INK[i];
+            // 모서리 바깥쪽(영역 중심 반대편)으로 오프셋 → 라사지 코너가 가려지지 않게
+            const ox = cx > rcx ? 98 : (cx < rcx ? -98 : 0);
+            const oy = cy > rcy ? 98 : (cy < rcy ? -98 : 0);
+            // 실제 모서리 좌표에 같은 색 십자 표시(어두운 테두리 → 색 선)
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(0,0,0,.65)';
+            ctx.lineWidth = Math.max(4.6, 4.2 * px);
+            ctx.beginPath();
+            ctx.moveTo(cx - 24, cy); ctx.lineTo(cx + 24, cy);
+            ctx.moveTo(cx, cy - 24); ctx.lineTo(cx, cy + 24);
+            ctx.stroke();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = Math.max(2.4, 2.2 * px);
+            ctx.beginPath();
+            ctx.moveTo(cx - 22, cy); ctx.lineTo(cx + 22, cy);
+            ctx.moveTo(cx, cy - 22); ctx.lineTo(cx, cy + 22);
+            ctx.stroke();
+            ctx.restore();
+            // 색 원 번호 배지(1~4) — 테이블이 회전해도 숫자 글자는 바로 서게
+            ctx.save();
+            ctx.translate(cx + ox, cy + oy);
+            if (this.rot) ctx.rotate(-this.rot * Math.PI / 180);
+            ctx.beginPath();
+            ctx.arc(0, 0, br + 2.6, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,.55)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, br, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+            ctx.lineWidth = Math.max(2.6, 2.0 * px);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.font = 'bold ' + Math.round(br * 1.25) + 'px system-ui, -apple-system, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = ink;
+            ctx.fillText(String(i + 1), 0, 1);
+            ctx.restore();
+          }
       }
       ctx.restore();
     }
@@ -5890,16 +5946,20 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (cvs) cvs.classList.toggle('on', !!ui.gridOn && videoToolsActive());
   }
   function drawGridHandle(ctx, x, y, n, active, centerPx) {
-    // 과녁(링·십자선) 없이 아주 작은 점 하나만 표시 + 번호는 바깥쪽 옆으로 띄움
-    const main = active ? '#ffd21f' : 'rgba(255,255,255,.78)';
+    // 4모서리 색 매칭: 1 빨강 · 2 파랑 · 3 초록 · 4 주황 — B 테이블 배치도의 같은 번호 모서리와 같은 색.
+    // 모서리 점 = 색 원 + 흰 테두리(어두운 외곽선), 번호 배지 = 같은 색 원 + 같은 색 번호(가독성용 글자색 구분).
+    const idx = ((n - 1) % 4 + 4) % 4;
+    const col = GRID_CORNER_COLORS[idx], ink = GRID_CORNER_INK[idx];
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, active ? 3.5 : 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = main;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(0,0,0,.45)';
-    ctx.stroke();
+    // 모서리 점: 밝은 영상·어두운 영상 모두에서 보이도록 어두운 외곽 → 흰 테두리 → 모서리 색
+    const dotR = active ? 6.2 : 4.8;
+    ctx.beginPath(); ctx.arc(x, y, dotR + 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, dotR + 1.1, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    // 번호 배지: 격자 중심 반대쪽 바깥으로 17px 띄움
     let dx = 1, dy = -1;
     if (centerPx && centerPx.length === 2) {
       dx = x - centerPx[0];
@@ -5907,18 +5967,20 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       const dl = Math.hypot(dx, dy);
       if (dl > 1) { dx /= dl; dy /= dl; } else { dx = 0.707; dy = -0.707; }
     }
-    const lx = x + dx * 16;
-    const ly = y + dy * 16;
-    ctx.beginPath();
-    ctx.arc(lx, ly, 8.5, 0, Math.PI * 2);
-    ctx.fillStyle = active ? '#ffd21f' : 'rgba(18,20,24,.72)';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = active ? '#111214' : 'rgba(255,255,255,.65)';
-    ctx.stroke();
-    ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+    const lx = x + dx * 17, ly = y + dy * 17;
+    const br = active ? 10.6 : 9.2;
+    if (active) {
+      ctx.beginPath(); ctx.arc(lx, ly, br + 3.4, 0, Math.PI * 2);
+      ctx.lineWidth = 2.2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(lx, ly, br + 1.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.60)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, br, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.font = 'bold ' + Math.round(br * 1.22) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = active ? '#111214' : '#fff';
+    ctx.fillStyle = ink;
     ctx.fillText(String(n), lx, ly + 0.5);
     ctx.restore();
   }
@@ -6067,7 +6129,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     saveUi();
     updateGridUi();
     drawVideoGrid();
-    const gridEnabled = !!ui.gridOn && tableToolsActive();
+    const gridEnabled = !!ui.gridOn && (tableToolsActive() || videoToolsActive());
     if (eTableView) eTableView.setGridOn(gridEnabled);
     if (stTableView && stTableView !== eTableView) stTableView.setGridOn(gridEnabled);
   }
@@ -6118,9 +6180,12 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     touchClip(clip);
     editDuringChange();
     editEndChange();
+    TableBallAuto.resetBallCycle();
+    lastBallAuto = null;
     updateGridUi();
     drawVideoGrid();
-    toast('격자 장축: ' + (clip.video.gridLongEdge === '23' ? '2→3 변 (4×8)' : '1→2 변 (8×4)'));
+    if (eTableView) eTableView.render();
+    toast('격자 장축: ' + (clip.video.gridLongEdge === '23' ? '2→3 변 (4×8)' : '1→2 변 (8×4)') + ' — 배치도 색 모서리 1~4도 함께 이동');
   }
   // 부분 격자 범위 — 빠른 프리셋과 가로/세로 드롭다운
   function gridPresetRange(preset) {
@@ -6140,8 +6205,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     touchClip(clip);
     editDuringChange();
     editEndChange();
+    TableBallAuto.resetBallCycle();
+    lastBallAuto = null;
     updateGridUi();
     drawVideoGrid();
+    if (eTableView) eTableView.render();
     if (opts && opts.toast) toast(opts.toast);
   }
   function changeGridRangeField(field, value) {
@@ -6183,12 +6251,18 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       { u: c[1].u, v: c[1].v },
       { u: c[2].u, v: c[2].v }
     ];
+    // 0→1 변(장축 8pt)이 1→2 변으로 옮겨가므로 장축 방향도 반드시 함께 전환 —
+    // 같은 물리적 모서리가 계속 B 테이블의 같은 자리에 대응하도록. B 테이블 1~4 색 배지는 항상 gridDstForRange(gl, range)의 [0..3] 좌표에 고정.
+    clip.video.gridLongEdge = (clip.video.gridLongEdge === '23') ? '12' : '23';
     touchClip(clip);
     editDuringChange();
     editEndChange();
+    TableBallAuto.resetBallCycle();
+    lastBallAuto = null;
     updateGridUi();
     drawVideoGrid();
-    toast('모서리 위치 반시계 90° 회전');
+    if (eTableView) eTableView.render();
+    toast('모서리 위치 반시계 90° 회전 · 장축 ' + (clip.video.gridLongEdge === '23' ? '2→3' : '1→2') + ' — 배치도 색 모서리 1~4도 함께 돕니다');
   }
   function resetGridCorners() {
     const clip = currentEditClip();
@@ -6324,11 +6398,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     if (!okFrame) { toast('영상 프레임이 아직 준비되지 않았습니다. 재생하거나 시간을 조금 옮긴 뒤 다시 시도하세요.', 3000); return null; }
     const gl = (clip.video.gridLongEdge === '23') ? '23' : '12';
     const dst = gridDstForRange(gl, normalizeGridRange(clip.video.gridRange));
-    const sz = videoDetectFrameSize(videoEl, opts), sw = sz[0], sh = sz[1];
+    const sz = videoDetectFrameSize(videoEl, Object.assign({ maxDim: BALL_DETECT_MAX_DIM }, opts || {})), sw = sz[0], sh = sz[1];
     const cornersPx = corners.map((c) => [clamp(num(c.u, 0), 0, 1) * sw, clamp(num(c.v, 0), 0, 1) * sh]);
     if (!TableBallAuto.setTable(cornersPx, sw, sh, dst)) { toast('격자 모서리가 올바르지 않습니다.', 3000); return null; }
     const t0 = num(videoEl.currentTime, 0);
-    toast('공을 찾는 중…', 1500);
+    toast('공을 찾는 중…', 2200);
     await new Promise((r) => setTimeout(r, 20));
     const frames = [];
     const f0 = grabVideoFrameRGBA(videoEl, sw, sh);
@@ -6349,11 +6423,13 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     try {
       for (const tt of times) {
         const ok1 = await seekVideoForDetect(videoEl, tt, 450);
-        if (!ok1) break;
+        if (!ok1) continue;
+        // 목표 시점으로 실제로 옮겨지지 않은 프레임(탐색 실패·다른 시점 잔류)은 섞지 않는다
+        if (Math.abs(num(videoEl.currentTime, 0) - tt) > 0.12) continue;
         const ok2 = await waitVideoFrameReady(videoEl, 300);
-        if (!ok2) break;
+        if (!ok2) continue;
         const fr = grabVideoFrameRGBA(videoEl, sw, sh);
-        if (!fr) break;
+        if (!fr) continue;
         frames.push(fr);
       }
     } catch (e) { }
@@ -6367,7 +6443,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     let res = null;
     try { res = TableBallAuto.detectBalls(frames); } catch (e) { res = null; }
     lastBallAuto = { clipId: clip.id, t: t0 };
-    if (!res || !res.balls) { toast('공을 찾지 못했습니다 — 테이블 모서리를 확인하고 공이 또렷한 프레임에서 다시 시도하세요.', 3400); return null; }
+    const diagOf = (r) => r ? (' (후보 ' + r.nCand + '개 · RP ' + num(r.RP, 0).toFixed(1) + 'px · 프레임 ' + (r.frames || frames.length) + '장)') : (' (프레임 ' + frames.length + '장)');
+    if (!res || !res.balls) { toast('공을 찾지 못했습니다' + diagOf(res) + ' — 테이블 모서리를 확인하고 공이 또렷한 프레임에서 다시 시도하세요.', 3800); return null; }
     const cand = { cue: null, red: null, yellow: null };
     let anyPos = false;
     for (let q = 0; q < 3; q++) {
@@ -6381,7 +6458,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     const keysAll = ['cue', 'red', 'yellow'];
     if (!anyPos) {
       const dbg = res.nCand === 0 ? '공 후보를 하나도 찾지 못했습니다' : '공 3개 조합을 만들지 못했습니다';
-      toast(dbg + ' — 테이블 모서리를 확인하고 공이 또렷한 프레임에서 다시 시도하세요.', 3400);
+      toast(dbg + diagOf(res) + ' — 테이블 모서리를 확인하고 공이 또렷한 프레임에서 다시 시도하세요.', 3800);
       return null;
     }
     // 기존 편집 규칙과 같은 2R 간격 — 다른 공(새 후보)·고스트볼과 겹치면 밀어낸다
@@ -6402,7 +6479,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     const combo = res.total ? ('후보 ' + (res.k + 1) + '/' + res.total) : '';
     const missTxt = (res.miss && res.miss.length) ? (' · 못 찾음: ' + res.miss.join(', ')) : '';
     const again = res.total > 1 ? ' — 다시 누르면 다음 조합' : '';
-    toast('공 W·R·Y를 배치했어요' + (combo ? ' (' + combo + ')' : '') + missTxt + again, 3400);
+    toast('공 W·R·Y를 배치했어요' + (combo ? ' (' + combo + ')' : '') + missTxt + diagOf(res) + again, 3600);
     return cand;
   }
   function gridCanvasLocal(e) {
@@ -8158,7 +8235,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     }
     if (eTableView) {
       eTableView.setInteractive(tEd);
-      eTableView.setGridOn(!!ui.gridOn && tableToolsActive());
+      eTableView.setGridOn(!!ui.gridOn && (tableToolsActive() || videoToolsActive()));
     }
     updateUndoButtons();
     updateGridUi();
@@ -8370,7 +8447,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     updateOrientUi();
     updateFocusUi();
     updateGridUi();
-    if (eTableView) eTableView.setGridOn(!!ui.gridOn && tableToolsActive());
+    if (eTableView) eTableView.setGridOn(!!ui.gridOn && (tableToolsActive() || videoToolsActive()));
     applyEditUi();
   }
 
