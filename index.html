@@ -1056,6 +1056,18 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   }
   .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) .tablewrap {
     aspect-ratio: 16 / 16.65;
+    background: transparent;
+    display: flex;
+    justify-content: center;
+  }
+  /* 캔버스는 세로 테이블 외곽(OUT 포함 1760×3180) 비율에 꼭 맞춰져 좌우 검은 여백 없이
+     테이블이 칸 높이를 그대로 채운다 */
+  .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) .tablewrap canvas {
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1760 / 3180;
+    flex: none;
+    border-radius: var(--r-part);
   }
 }
 .panel-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
