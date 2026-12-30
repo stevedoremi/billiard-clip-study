@@ -118,7 +118,7 @@ main {
 .clip-top-index { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clip-top-actions { flex: none; display: flex; align-items: center; gap: 6px; }
 .clip-top-mode { flex: none; }
-/* 패널별 ✎ 토글 (영상 · 배치도 각각 36×36 아이콘 버튼) */
+/* 통합 ✎ 토글 (영상·배치도 한 윈도우 우상단 36×36 아이콘 버튼) */
 .btn.sm.panel-edit-toggle {
   flex: none;
   min-width: 36px;
@@ -133,9 +133,43 @@ main {
   justify-content: center;
 }
 .btn.sm.panel-edit-toggle.on { background: var(--key); color: var(--on-key); }
-/* ✎ 켜진 패널만 테두리로 강조 */
-body.v-editing #stPanelA,
-body.t-editing #stPanelB { box-shadow: inset 0 0 0 2px var(--key); }
+/* ✎ 켜지면 통합 윈도우 전체를 테두리로 강조 (body.v-editing / body.t-editing 상태 클래스는 그대로 유지) */
+body.v-editing .media-window,
+body.t-editing .media-window { box-shadow: inset 0 0 0 2px var(--key); }
+
+/* ---------- 통합 미디어 윈도우 (영상 · 배치도 한 윈도우 · 같은 높이) ---------- */
+.card.media-window {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+.media-window-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 36px;
+  margin: -2px -2px 0 0;
+}
+.media-window-head .media-state { flex: none; }
+.media-state {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  white-space: nowrap;
+  user-select: none;
+}
+.media-state.off {
+  background: transparent;
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / .3);
+}
+.media-window-head .media-edit-toggle { flex: none; }
 
 /* ---------- 영상 ✎ 편집 접이식 메뉴 · 카드 ---------- */
 .edit-fold { width: 100%; }
@@ -994,19 +1028,26 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "a" "b";
-  align-items: start;
+  align-items: stretch;
 }
-@media (min-width: 860px) {
-  .study-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "a b"; }
+@media (min-width: 720px) {
+  .study-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "a b"; align-items: stretch; }
   .study-grid.only-a { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a"; }
   .study-grid.only-b { grid-template-columns: minmax(0, 1fr); grid-template-areas: "b"; }
 }
-.st-panel { min-width: 0; }
+.st-panel { min-width: 0; display: flex; flex-direction: column; }
 #stPanelA { grid-area: a; }
 #stPanelB { grid-area: b; }
-.st-panel .tablewrap canvas { height: min(62vw, 340px); }
-@media (min-width: 860px) {
-  .st-panel .tablewrap canvas { height: clamp(280px, 30vw, 440px); }
+/* 영상 화면(.video-box)과 배치도 캔버스(.tablewrap)는 같은 16:9 기준 상자 → 같은 너비일 때 항상 같은 높이 */
+.media-window .video-box,
+.media-window .tablewrap {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+}
+.media-window .tablewrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .panel-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .panel-ctl .btn.primary { min-width: 92px; }
@@ -1283,9 +1324,16 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         </div>
       </div>
 
+      <!-- 영상 · 배치도 통합 윈도우 (한 카드 안에 나란히/같은 높이로, 우상단 ✎ 하나로 함께 편집) -->
+      <div class="card media-window" id="mediaWindow">
+        <div class="media-window-head">
+          <span class="media-state" id="mediaStateA">영상</span>
+          <span class="media-state" id="mediaStateB">배치도</span>
+          <button type="button" id="mediaEditToggle" class="btn sm panel-edit-toggle media-edit-toggle" aria-pressed="false" aria-label="편집하기" title="편집하기">✎</button>
+        </div>
       <div class="study-grid" id="stGrid">
         <!-- 영상 (학습·편집 공용, 같은 플레이어) -->
-        <div class="card st-panel" id="stPanelA">
+        <div class="st-panel" id="stPanelA">
           <div class="panel-head">
             <span class="panel-label">영상</span>
             <span class="panel-head-tools">
@@ -1293,7 +1341,6 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
               <span class="panel-sub" id="stAState" hidden>대기</span>
               <button type="button" id="eGridAuto" class="btn sm grid-auto v-edit-only" aria-label="현재 영상 프레임에서 테이블 모서리 자동 잡기">자동 잡기</button>
               <button type="button" id="eGridToggle" class="btn sm grid-toggle v-edit-only" aria-pressed="false" aria-label="영상 위 8×4 원근 격자"># 격자</button>
-              <button type="button" id="vEditToggle" class="btn sm panel-edit-toggle" aria-pressed="false" aria-label="영상 편집하기" title="영상 편집">✎</button>
             </span>
           </div>
           <div class="video-box">
@@ -1422,13 +1469,12 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         </div>
 
         <!-- 배치도 (학습·편집 공용, 같은 캔버스) -->
-        <div class="card st-panel" id="stPanelB">
+        <div class="st-panel" id="stPanelB">
           <div class="panel-head">
             <span class="panel-label">배치도</span>
             <span class="panel-head-tools">
               <span class="panel-sub" id="stBState" hidden>대기</span>
               <button type="button" id="stOrient" class="btn sm panel-orient" aria-label="테이블을 세로 방향으로 회전">↻ 0°</button>
-              <button type="button" id="tEditToggle" class="btn sm panel-edit-toggle" aria-pressed="false" aria-label="배치도 편집하기" title="배치도 편집">✎</button>
             </span>
           </div>
           <div class="tablewrap" id="eTableWrap">
@@ -1461,10 +1507,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           <div class="progress-line" hidden><div class="bar"><span id="stBBar"></span></div><span class="ptime" id="stBTime">0.00 / 0.00s</span></div>
         </div>
       </div>
+      </div>
 
-      <!-- 세부 항목 (항상 접이식으로 열 수 있음 — 제목·메모는 위 카드에서 바로 편집) -->
+      <!-- 세부 항목 (항상 접이식으로 열 수 있음 — 제목·메모는 위 카드에서 바로 편집, 나머지는 자동 저장) -->
       <details class="card card-fold" id="cardMeta">
-        <summary class="card-fold-head"><span class="panel-label">세부 항목 · 삭제</span><span class="card-fold-arrow" aria-hidden="true">▾</span></summary>
+        <summary class="card-fold-head"><span class="panel-label">세부 항목</span><span class="card-fold-arrow" aria-hidden="true">▾</span></summary>
         <div class="card-fold-body">
         <div class="form-grid">
           <div class="two">
@@ -1475,12 +1522,6 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
             <label class="field"><span>폴더</span><select id="eFolder" aria-label="클립 폴더"></select></label>
             <label class="field"><span>새 폴더 이름 (선택)</span><input id="eFolderNew" type="text" placeholder="새 폴더로 옮기려면 이름 입력" autocomplete="off" maxlength="30"></label>
           </div>
-        </div>
-        <div class="row wrap" style="margin-top:10px">
-          <button type="button" id="eSave" class="btn primary grow">저장</button>
-          <button type="button" id="eDelete" class="btn danger">클립 삭제</button>
-          <button type="button" id="eDeleteYes" class="btn solid-danger" hidden>정말 삭제</button>
-          <button type="button" id="eDeleteNo" class="btn" hidden>취소</button>
         </div>
         <div class="status-line" id="eMetaStatus"></div>
         </div>
@@ -5092,6 +5133,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     else if (s.tab === 'clip' || s.tab === 'study' || s.tab === 'edit') ui.tab = 'clip';
     ui.videoEdit = !!s.videoEdit;
     ui.tableEdit = !!s.tableEdit;
+    // 통합 ✎ 하나로 켜고 끄므로 둘은 항상 함께 — 옛 저장값이 한쪽만 켜져 있었으면 함께 맞춘다
+    if (ui.videoEdit || ui.tableEdit) { ui.videoEdit = true; ui.tableEdit = true; }
     if (Array.isArray(s.selected)) ui.selected = new Set(s.selected.filter((x) => typeof x === 'string'));
     if (typeof s.listCat === 'string') ui.listCat = s.listCat;
     if (typeof s.listFolder === 'string') ui.listFolder = s.listFolder;
@@ -5407,8 +5450,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       sel.value = clip.folder || '';
       const ni = $('#eFolderNew');
       if (ni && ni.focus) { try { ni.focus(); } catch (e) { } }
-      if (ni) ni.placeholder = '새 폴더 이름 입력 후 저장';
-      toast('새 폴더 이름을 입력하고 저장을 누르세요.', 2400);
+      if (ni) ni.placeholder = '새 폴더 이름 입력 후 Enter';
+      toast('새 폴더 이름을 입력하고 Enter를 누르세요.', 2400);
       return;
     }
     const name = v || '';
@@ -5627,9 +5670,10 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     hideDeleteConfirm();
   }
   function hideDeleteConfirm() {
-    $('#eDelete').hidden = false;
-    $('#eDeleteYes').hidden = true;
-    $('#eDeleteNo').hidden = true;
+    const d = $('#eDelete'), y = $('#eDeleteYes'), n = $('#eDeleteNo');
+    if (d) d.hidden = false;
+    if (y) y.hidden = true;
+    if (n) n.hidden = true;
   }
   async function saveMeta(opts) {
     opts = opts || {};
@@ -5661,8 +5705,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     touchClip(clip);
     editMetaDirty = false;
     await persist();
-    fillFolderSelect(clip);
-    $('#eMetaStatus').textContent = '저장됨 · ' + fmtClock(new Date()) + ' · updatedAt ' + clip.updatedAt;
+    // 폴더 목록만 다시 채운다 — 입력 중인 '새 폴더 이름' 칸(eFolderNew)은 건드리지 않는다
+    const selAfter = $('#eFolder');
+    if (selAfter) populateFolderSelect(selAfter, clip ? (clip.folder || '') : '');
+    const msAfter = $('#eMetaStatus');
+    if (msAfter) msAfter.textContent = '저장됨 · ' + fmtClock(new Date()) + ' · updatedAt ' + clip.updatedAt;
     refreshEditSelect();
     if (!opts.silent) {
       renderList();
@@ -8193,6 +8240,10 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // 통합 윈도우 헤더의 패널 상태 표시(영상 · 배치도) — 꺼진 패널은 .off
+    const sa = $('#mediaStateA'), sb = $('#mediaStateB');
+    if (sa) sa.classList.toggle('off', !showA);
+    if (sb) sb.classList.toggle('off', !showB);
   }
   function setStudyMode(mode) {
     if (['both', 'a', 'b'].indexOf(mode) < 0) return;
@@ -8215,9 +8266,9 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
 
   /* =====================================================================
-     화면 전환 · 패널별 ✎ 토글 (영상 / 배치도) · 초기화
+     화면 전환 · 통합 ✎ 토글 (영상 / 배치도 함께) · 초기화
      ===================================================================== */
-  // 두 패널의 편집 상태는 서로 독립이다 — 영상 ✎(ui.videoEdit) · 배치도 ✎(ui.tableEdit)
+  // 편집 플래그는 ui.videoEdit · ui.tableEdit 두 개로 유지하되, 화면의 ✎ 버튼 하나가 항상 함께 켜고 끈다
   function isVideoEditing() { return ui.tab === 'clip' && !!ui.videoEdit; }
   function isTableEditing() { return ui.tab === 'clip' && !!ui.tableEdit; }
   function isEditMode() { return isVideoEditing() || isTableEditing(); }
@@ -8243,19 +8294,14 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     });
     $$('.v-play-only').forEach((el) => { el.hidden = !onClip || vEd; });
     $$('.t-edit-only').forEach((el) => { el.hidden = !tEd; });
-    const vt = $('#vEditToggle');
-    if (vt) {
-      vt.classList.toggle('on', vEd);
-      vt.setAttribute('aria-pressed', vEd ? 'true' : 'false');
-      vt.setAttribute('title', vEd ? '영상 편집 완료' : '영상 편집');
-      vt.setAttribute('aria-label', vEd ? '영상 편집 끝내기' : '영상 편집하기');
-    }
-    const tt = $('#tEditToggle');
-    if (tt) {
-      tt.classList.toggle('on', tEd);
-      tt.setAttribute('aria-pressed', tEd ? 'true' : 'false');
-      tt.setAttribute('title', tEd ? '배치도 편집 완료' : '배치도 편집');
-      tt.setAttribute('aria-label', tEd ? '배치도 편집 끝내기' : '배치도 편집하기');
+    // 통합 ✎ — 영상·배치도 편집이 하나라도 켜져 있으면 눌린 상태
+    const mt = $('#mediaEditToggle');
+    if (mt) {
+      const ed = vEd || tEd;
+      mt.classList.toggle('on', ed);
+      mt.setAttribute('aria-pressed', ed ? 'true' : 'false');
+      mt.setAttribute('title', ed ? '편집 끝내기' : '편집하기');
+      mt.setAttribute('aria-label', ed ? '편집 끝내기' : '편집하기');
     }
     if (eTableView) {
       eTableView.setInteractive(tEd);
@@ -8395,6 +8441,20 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         ensureLoop();
       }
     }
+  }
+
+  // 통합 ✎ — 영상·배치도 편집을 한 번에 켜고 끈다 (기존 videoToolsActive/tableToolsActive·v-editing/t-editing 그대로 살아 있다)
+  function setUnifiedEdit(on) {
+    on = !!on;
+    if (ui.tab !== 'clip') { ui.videoEdit = on; ui.tableEdit = on; saveUi(); return; }
+    if (on) {
+      if (!ui.videoEdit) setVideoEdit(true);   // 처음 들어갈 때 enterEditFromStudy() 한 번만 실행된다
+      if (!ui.tableEdit) setTableEdit(true);
+    } else {
+      if (ui.videoEdit) setVideoEdit(false);   // 배치도 편집이 남아 있으면 유지 → 다음 줄에서 함께 끔
+      if (ui.tableEdit) setTableEdit(false);   // 둘 다 꺼지면 exitEditToStudy()
+    }
+    applyEditUi();
   }
 
   function openEdit(id) {
@@ -8555,13 +8615,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
 
   function wireEvents() {
-    // 클립 화면 상단바: ← 목록 / 패널별 ✎ 토글(영상 · 배치도)
+    // 클립 화면 상단바: ← 목록 / 통합 ✎ 토글(영상·배치도 한 윈도우에서 함께 편집)
     const clipToList = $('#clipToList');
     if (clipToList) clipToList.addEventListener('click', () => switchTab('list'));
-    const vEditToggle = $('#vEditToggle');
-    if (vEditToggle) vEditToggle.addEventListener('click', () => setVideoEdit(!ui.videoEdit));
-    const tEditToggle = $('#tEditToggle');
-    if (tEditToggle) tEditToggle.addEventListener('click', () => setTableEdit(!ui.tableEdit));
+    const mediaEditToggle = $('#mediaEditToggle');
+    if (mediaEditToggle) mediaEditToggle.addEventListener('click', () => setUnifiedEdit(!isEditMode()));
     // 리스트
     $('#btnNewClip').addEventListener('click', createNewClip);
     $('#btnImportJson').addEventListener('click', () => $('#fileJson').click());
@@ -8911,22 +8969,43 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     $('#eLinkAB').addEventListener('change', (e) => { ui.editLinkAB = e.target.checked; saveUi(); });
     $('#eUseTracks').addEventListener('click', useTracksAgain);
     // 세부 항목 메타 (제목·메모는 #stTitleInput / #stNoteInput 이 자동 저장으로 직접 관리)
+    // 저장 버튼 없음: 카테고리·태그는 입력이 멈추면(0.6초) 또는 포커스를 떼면 조용히 자동 저장한다
+    let metaAutoTimer = null;
+    const flushMetaAuto = () => {
+      if (metaAutoTimer) { clearTimeout(metaAutoTimer); metaAutoTimer = null; }
+      if (editMetaDirty) saveMeta({ silent: true });
+    };
+    const queueMetaAutoSave = () => {
+      editMetaDirty = true;
+      if (metaAutoTimer) clearTimeout(metaAutoTimer);
+      metaAutoTimer = setTimeout(() => { metaAutoTimer = null; saveMeta({ silent: true }); }, 600);
+    };
     ['eCategory', 'eTags'].forEach((id) => {
       const el = $('#' + id);
-      if (el) el.addEventListener('input', () => { editMetaDirty = true; });
+      if (!el) return;
+      el.addEventListener('input', queueMetaAutoSave);
+      el.addEventListener('change', flushMetaAuto);
     });
-    // 폴더 — 드롭다운으로 바꾸면 바로 저장, 새 폴더 이름은 저장 버튼/입력으로 추가
+    // 폴더 — 드롭다운으로 바꾸면 바로 저장, 새 폴더 이름은 입력 후 Enter(또는 포커스를 떼면) 추가
     const eFolderSel = $('#eFolder');
     if (eFolderSel) eFolderSel.addEventListener('change', () => { onFolderSelectChange(); });
     const eFolderNew = $('#eFolderNew');
     if (eFolderNew) {
       eFolderNew.addEventListener('input', () => { editMetaDirty = true; });
-      eFolderNew.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); saveMeta(); } });
+      eFolderNew.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Enter') {
+          if (e.preventDefault) e.preventDefault();
+          if (metaAutoTimer) { clearTimeout(metaAutoTimer); metaAutoTimer = null; }
+          saveMeta();
+        }
+      });
+      eFolderNew.addEventListener('change', () => {
+        if ((eFolderNew.value || '').trim()) {
+          if (metaAutoTimer) { clearTimeout(metaAutoTimer); metaAutoTimer = null; }
+          saveMeta({ silent: true });
+        }
+      });
     }
-    $('#eSave').addEventListener('click', () => saveMeta());
-    $('#eDelete').addEventListener('click', () => { $('#eDelete').hidden = true; $('#eDeleteYes').hidden = false; $('#eDeleteNo').hidden = false; });
-    $('#eDeleteNo').addEventListener('click', hideDeleteConfirm);
-    $('#eDeleteYes').addEventListener('click', deleteEditClip);
     // 학습 — 영상 / 배치도 개별 토글 (둘 다 켜면 함께, 마지막 하나는 유지)
     $$('#stModeSeg button').forEach((b) => b.addEventListener('click', () => {
       const part = b.dataset.mode;
