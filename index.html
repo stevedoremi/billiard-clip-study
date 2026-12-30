@@ -2518,7 +2518,8 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
   function gridDstForRange(gl, range) {
     const r = normalizeGridRange(range);
-    if (gl === '23') return [[r.x0, r.y0], [r.x0, r.y1], [r.x1, r.y1], [r.x1, r.y0]];
+    // 두 모드 모두 시계 방향(외적 +32) 유지 — 기존 '23'은 반시계(거울 반전)라 회전으로 절대 맞출 수 없었음
+    if (gl === '23') return [[r.x0, r.y1], [r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1]];
     return [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]];
   }
   function gridDstForLongEdge(gl) { return gridDstForRange(gl, null); }
