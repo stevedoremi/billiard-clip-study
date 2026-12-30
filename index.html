@@ -1038,6 +1038,8 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .st-panel { min-width: 0; display: flex; flex-direction: column; }
 #stPanelA { grid-area: a; }
 #stPanelB { grid-area: b; }
+/* 두 패널 헤드 높이를 같게 → 영상 화면과 배치도의 위·아래 선이 정확히 나란하다 */
+.study-grid .panel-head { min-height: 34px; }
 /* 영상 화면(.video-box)과 배치도 캔버스(.tablewrap)는 같은 16:9 기준 상자 → 같은 너비일 때 항상 같은 높이 */
 .media-window .video-box,
 .media-window .tablewrap {
