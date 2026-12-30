@@ -28,6 +28,7 @@
   --amber: #B45309;
   --green: #067647;
   --shadow-float: 0 8px 28px rgb(0 0 0 / .14);
+  --edit-line: rgb(128 128 128 / .30);
   --r-card: 20px;
   --r-part: 12px;
   color-scheme: light dark;
@@ -46,6 +47,7 @@
     --amber: #FBBF24;
     --green: #34D399;
     --shadow-float: 0 10px 34px rgb(0 0 0 / .55);
+    --edit-line: rgba(255, 255, 255, .16);
   }
 }
 
@@ -104,73 +106,62 @@ main {
 }
 .tabpane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
-/* ---------- 클립 화면 상단바 (목록 · 인덱스 · 영상/배치도) ---------- */
+/* ---------- 클립 화면 상단바 (목록 · 인덱스 · 영상/배치도 · ✎) ---------- */
 .scene-bar {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 6px 8px;
+  padding: 4px 6px;
   background: var(--card);
   border-radius: 14px;
 }
 .scene-bar .scene-back { flex: none; }
-.clip-top-index { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clip-top .scene-back { min-height: 34px; height: 34px; padding: 0 10px; font-size: 13px; }
+.clip-top-index { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .clip-top-actions { flex: none; display: flex; align-items: center; gap: 6px; }
 .clip-top-mode { flex: none; }
-/* 통합 ✎ 토글 (영상·배치도 한 윈도우 우상단 36×36 아이콘 버튼) */
+.clip-top-mode button { min-height: 34px; height: 34px; padding: 0 12px; font-size: 13px; }
+/* 통합 ✎ 토글 (상단바 오른쪽 끝 34×34 아이콘 버튼 — 켜지면 강조색으로 편집 중임을 표시) */
 .btn.sm.panel-edit-toggle {
   flex: none;
-  min-width: 36px;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
   padding: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .btn.sm.panel-edit-toggle.on { background: var(--key); color: var(--on-key); }
-/* ✎ 켜지면 통합 윈도우 전체를 테두리로 강조 (body.v-editing / body.t-editing 상태 클래스는 그대로 유지) */
+/* ✎ 켜지면 통합 윈도우를 얇은 은은한 라인으로만 표시 (body.v-editing / body.t-editing 상태 클래스는 그대로 유지) */
 body.v-editing .media-window,
-body.t-editing .media-window { box-shadow: inset 0 0 0 2px var(--key); }
+body.t-editing .media-window { border-color: var(--edit-line); box-shadow: none; }
 
 /* ---------- 통합 미디어 윈도우 (영상 · 배치도 한 윈도우 · 같은 높이) ---------- */
 .card.media-window {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px 10px;
-}
-.media-window-head {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
   gap: 6px;
-  min-height: 36px;
-  margin: -2px -2px 0 0;
+  padding: 6px 8px 8px;
+  border: 1px solid transparent;
 }
-.media-window-head .media-state { flex: none; }
-.media-state {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: var(--fill);
-  color: var(--text);
-  white-space: nowrap;
-  user-select: none;
-}
-.media-state.off {
-  background: transparent;
-  color: var(--faint);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / .3);
-}
-.media-window-head .media-edit-toggle { flex: none; }
 
+/* 영상 아래 편집 컨트롤 한 줄: ▶ 재생 · −0.1 · +0.1 · 시각 · 주석 ▾ · 영상 관리 ▾ */
+.video-ctl > .btn.sm,
+.video-ctl .edit-fold > summary.btn.sm,
+.video-ctl .file-menu > summary.btn.sm { min-height: 34px; height: 34px; padding: 0 10px; font-size: 12.5px; }
+.video-ctl > .btn.primary.sm { min-width: 80px; }
+/* 주석 도크는 한 줄 바 안에 그대로 펼쳐 두고(display: contents), 열면 아래 줄 전체를 쓴다 */
+.video-ctl > .annot-dock { display: contents; }
+.video-ctl .annot-fold { width: auto; flex: 0 0 auto; }
+.video-ctl .annot-fold[open] { flex: 1 1 100%; width: 100%; order: 20; }
+.video-ctl .annot-fold[open] > summary { margin-bottom: 4px; }
+.video-ctl > .annot-dock > .annot-input-bar { flex: 1 1 100%; margin-top: 0; order: 21; }
+.video-ctl .edit-more-menu[open] { order: 22; }
 /* ---------- 영상 ✎ 편집 접이식 메뉴 · 카드 ---------- */
 .edit-fold { width: 100%; }
 .edit-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
@@ -198,14 +189,16 @@ body.t-editing .media-window { box-shadow: inset 0 0 0 2px var(--key); }
 .card-fold-body { padding: 0 10px 10px; }
 .panel-label-sub { font-weight: 500; color: var(--quiet); font-size: 12px; }
 .video-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#tab-clip { gap: 6px; }
+#tab-clip .clip-head-card { padding: 3px 8px 5px; }
 .clip-head-card .study-title-input {
   display: block;
   width: 100%;
   min-height: 0;
   margin: 0 0 0 -5px;
-  padding: 2px 5px;
+  padding: 1px 5px;
   font: inherit;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -616,9 +609,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
   border: 1px solid rgb(128 128 128 / .4);
 }
 
-.video-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.video-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .video-ctl .btn { padding: 0 12px; }
-.video-time { font-size: 12.5px; color: var(--quiet); margin-top: 6px; line-height: 1.5; }
+.video-time { font-size: 12.5px; color: var(--quiet); margin: 0 2px; line-height: 1.2; white-space: nowrap; }
 .video-time b { color: var(--text); font-weight: 600; }
 
 .tablewrap {
@@ -1025,7 +1018,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .study-note.empty-note { color: var(--faint); }
 .study-grid {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "a" "b";
   align-items: stretch;
@@ -1038,8 +1031,11 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .st-panel { min-width: 0; display: flex; flex-direction: column; }
 #stPanelA { grid-area: a; }
 #stPanelB { grid-area: b; }
-/* 두 패널 헤드 높이를 같게 → 영상 화면과 배치도의 위·아래 선이 정확히 나란하다 */
-.study-grid .panel-head { min-height: 34px; }
+/* 두 패널 헤드 높이를 같게 → 영상 화면과 배치도의 위·아래 선이 정확히 나란하다 (라벨 반복 없이 도구만) */
+.study-grid .panel-head { min-height: 34px; margin-bottom: 4px; }
+.study-grid .panel-head-tools { flex: 1 1 auto; min-width: 0; }
+.study-grid .panel-head-tools .panel-sub { flex: 1 1 auto; min-width: 0; text-align: left; }
+.study-grid .panel-orient { min-height: 34px; }
 /* 영상 화면(.video-box)과 배치도 캔버스(.tablewrap)는 같은 16:9 기준 상자 → 같은 너비일 때 항상 같은 높이 */
 .media-window .video-box,
 .media-window .tablewrap {
@@ -1050,6 +1046,19 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   display: block;
   width: 100%;
   height: 100%;
+}
+/* 세로 배치도(90°/270°): 영상은 넓게(1.85fr) · 배치도는 세로 비율에 맞춘 좁은 칸(1fr).
+   두 패널 모두 켜졌을 때 배치도 칸은 영상 상자와 높이가 같아지도록 남은 높이를 그대로 채운다(검은 좌우 여백 제거). */
+@media (min-width: 720px) {
+  .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
+  .media-window.tbl-portrait .study-grid:not(.only-a):not(.only-b) .tablewrap {
+    aspect-ratio: auto;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
 }
 .panel-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .panel-ctl .btn.primary { min-width: 92px; }
@@ -1136,18 +1145,18 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 .seek-flash.left { left: 12%; }
 .seek-flash.right { right: 12%; }
 /* 클립 카드 인라인 메모 (항상 편집 가능, 불필요한 라벨 줄 제거) */
-.st-memo-wrap { margin-top: 4px; }
+.st-memo-wrap { margin-top: 2px; }
 #stNoteInput {
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 30px;
+  padding: 3px 8px;
   border-radius: 10px;
   border: 1px solid rgb(128 128 128 / .22);
   background: var(--fill);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.4;
   resize: vertical;
   box-sizing: border-box;
 }
@@ -1316,6 +1325,7 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
             <button type="button" data-mode="a" aria-pressed="true">영상</button>
             <button type="button" data-mode="b" aria-pressed="true">배치도</button>
           </div>
+          <button type="button" id="mediaEditToggle" class="btn sm panel-edit-toggle media-edit-toggle" aria-pressed="false" aria-label="편집하기" title="편집하기">✎</button>
         </div>
       </div>
 
@@ -1326,18 +1336,12 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
         </div>
       </div>
 
-      <!-- 영상 · 배치도 통합 윈도우 (한 카드 안에 나란히/같은 높이로, 우상단 ✎ 하나로 함께 편집) -->
+      <!-- 영상 · 배치도 통합 윈도우 (한 카드 안에 나란히/같은 높이로, 상단바 ✎ 하나로 함께 편집) -->
       <div class="card media-window" id="mediaWindow">
-        <div class="media-window-head">
-          <span class="media-state" id="mediaStateA">영상</span>
-          <span class="media-state" id="mediaStateB">배치도</span>
-          <button type="button" id="mediaEditToggle" class="btn sm panel-edit-toggle media-edit-toggle" aria-pressed="false" aria-label="편집하기" title="편집하기">✎</button>
-        </div>
       <div class="study-grid" id="stGrid">
         <!-- 영상 (학습·편집 공용, 같은 플레이어) -->
-        <div class="st-panel" id="stPanelA">
+        <div class="st-panel" id="stPanelA" role="group" aria-label="영상">
           <div class="panel-head">
-            <span class="panel-label">영상</span>
             <span class="panel-head-tools">
               <span class="panel-sub" id="eVideoState">영상 미연결</span>
               <span class="panel-sub" id="stAState" hidden>대기</span>
@@ -1355,38 +1359,6 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
                 <button type="button" id="ePickMp4" class="btn sm primary">mp4 선택</button>
                 <button type="button" id="eCutSourceEmpty" class="btn sm cut-source">✂ 원본에서 잘라 붙이기</button>
               </div>
-            </div>
-          </div>
-
-          <!-- 영상 ✎ 켜짐일 때: 영상 위 주석 도구 (전체 편집에서도 같은 도크가 영상 패널로 옮겨진다) -->
-          <div class="annot-dock v-edit-only" id="annotDock" hidden>
-            <details class="edit-fold" id="annotFold">
-              <summary class="btn sm">주석 도구 ▾</summary>
-              <div class="annot-bar" id="annotBar" role="group" aria-label="영상 주석 도구">
-                <span class="annot-label">주석</span>
-                <div class="seg annot-tools" id="annotTools" role="group" aria-label="주석 도구 선택">
-                  <button type="button" data-anot="off" class="on">끔</button>
-                  <button type="button" data-anot="line">✎ 선/곡선</button>
-                  <button type="button" data-anot="memo">메모</button>
-                </div>
-                <div class="annot-colors" id="annotColors" hidden role="group" aria-label="주석 색">
-                  <button type="button" class="annot-color on" data-acolor="#ffffff" aria-label="흰색" title="흰색"></button>
-                  <button type="button" class="annot-color" data-acolor="#facc15" aria-label="노랑" title="노랑"></button>
-                  <button type="button" class="annot-color" data-acolor="#fb7185" aria-label="빨강" title="빨강"></button>
-                  <button type="button" class="annot-color" data-acolor="#38bdf8" aria-label="하늘" title="하늘"></button>
-                </div>
-                <div class="annot-actions">
-                  <button type="button" id="annotDelSel" class="btn sm danger" hidden>선택 삭제</button>
-                  <button type="button" id="annotUndo" class="btn sm annot-undo" disabled>↩ 실행 취소</button>
-                  <button type="button" id="annotClear" class="btn sm annot-clear">전체 지우기</button>
-                </div>
-              </div>
-            </details>
-            <div class="annot-input-bar" id="annotInputBar" hidden>
-              <input id="annotText" type="text" placeholder="메모 내용을 입력하세요" autocomplete="off" aria-label="영상 주석 메모 내용" maxlength="120">
-              <button type="button" id="annotTextOk" class="btn sm primary">추가</button>
-              <button type="button" id="annotTextDel" class="btn sm solid-danger" hidden>삭제</button>
-              <button type="button" id="annotTextCancel" class="btn sm">취소</button>
             </div>
           </div>
 
@@ -1446,11 +1418,43 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
           </div>
           <div class="progress-line v-play-only"><div class="bar"><span id="stABar"></span></div><span class="ptime" id="stATime">0.00 / 0.00s</span></div>
 
-          <!-- 영상 편집 컨트롤 (영상 ✎ 켜짐일 때, 자주 누르는 것만 꺼내 두고 나머지는 영상 관리 ▾ 안으로) -->
+          <!-- 영상 편집 컨트롤 (영상 ✎ 켜짐일 때: ▶ 재생 · −0.1 · +0.1 · 시각 · 주석 ▾ · 영상 관리 ▾ 를 한 줄로) -->
           <div class="video-ctl v-edit-only">
             <button type="button" id="ePlay" class="btn primary sm" disabled>▶ 재생</button>
-            <button type="button" id="eBack01" class="btn sm" disabled>−0.1초</button>
-            <button type="button" id="eFwd01" class="btn sm" disabled>+0.1초</button>
+            <button type="button" id="eBack01" class="btn sm" disabled aria-label="0.1초 뒤로">−0.1</button>
+            <button type="button" id="eFwd01" class="btn sm" disabled aria-label="0.1초 앞으로">+0.1</button>
+            <div class="video-time" id="eVideoTime">영상 미연결</div>
+            <!-- 영상 ✎ 켜짐일 때: 영상 위 주석 도구 (전체 편집에서도 같은 도크가 영상 패널로 옮겨진다) -->
+            <div class="annot-dock v-edit-only" id="annotDock" hidden>
+              <details class="edit-fold annot-fold" id="annotFold">
+                <summary class="btn sm">주석 ▾</summary>
+                <div class="annot-bar" id="annotBar" role="group" aria-label="영상 주석 도구">
+                  <span class="annot-label">주석</span>
+                  <div class="seg annot-tools" id="annotTools" role="group" aria-label="주석 도구 선택">
+                    <button type="button" data-anot="off" class="on">끔</button>
+                    <button type="button" data-anot="line">✎ 선/곡선</button>
+                    <button type="button" data-anot="memo">메모</button>
+                  </div>
+                  <div class="annot-colors" id="annotColors" hidden role="group" aria-label="주석 색">
+                    <button type="button" class="annot-color on" data-acolor="#ffffff" aria-label="흰색" title="흰색"></button>
+                    <button type="button" class="annot-color" data-acolor="#facc15" aria-label="노랑" title="노랑"></button>
+                    <button type="button" class="annot-color" data-acolor="#fb7185" aria-label="빨강" title="빨강"></button>
+                    <button type="button" class="annot-color" data-acolor="#38bdf8" aria-label="하늘" title="하늘"></button>
+                  </div>
+                  <div class="annot-actions">
+                    <button type="button" id="annotDelSel" class="btn sm danger" hidden>선택 삭제</button>
+                    <button type="button" id="annotUndo" class="btn sm annot-undo" disabled>↩ 실행 취소</button>
+                    <button type="button" id="annotClear" class="btn sm annot-clear">전체 지우기</button>
+                  </div>
+                </div>
+              </details>
+              <div class="annot-input-bar" id="annotInputBar" hidden>
+                <input id="annotText" type="text" placeholder="메모 내용을 입력하세요" autocomplete="off" aria-label="영상 주석 메모 내용" maxlength="120">
+                <button type="button" id="annotTextOk" class="btn sm primary">추가</button>
+                <button type="button" id="annotTextDel" class="btn sm solid-danger" hidden>삭제</button>
+                <button type="button" id="annotTextCancel" class="btn sm">취소</button>
+              </div>
+            </div>
             <details class="file-menu edit-more-menu" id="eVideoMore">
               <summary class="btn sm">영상 관리 ▾</summary>
               <div class="file-menu-panel edit-more-panel">
@@ -1467,13 +1471,11 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
               </div>
             </details>
           </div>
-          <div class="video-time v-edit-only" id="eVideoTime">영상 미연결</div>
         </div>
 
         <!-- 배치도 (학습·편집 공용, 같은 캔버스) -->
-        <div class="st-panel" id="stPanelB">
+        <div class="st-panel" id="stPanelB" role="group" aria-label="배치도">
           <div class="panel-head">
-            <span class="panel-label">배치도</span>
             <span class="panel-head-tools">
               <span class="panel-sub" id="stBState" hidden>대기</span>
               <button type="button" id="stOrient" class="btn sm panel-orient" aria-label="테이블을 세로 방향으로 회전">↻ 0°</button>
@@ -5826,10 +5828,17 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       b.setAttribute('aria-label', '테이블 시계방향 90° 회전 (현재 ' + r + '°)');
       b.setAttribute('aria-pressed', r !== 0 ? 'true' : 'false');
     });
+    syncTableOrientClass();
+  }
+  // 배치도가 세로(90°/270°)면 통합 윈도우에 .tbl-portrait → 영상 넓게 · 배치도는 세로 비율 칸(같은 높이)
+  function syncTableOrientClass() {
+    const mw = $('#mediaWindow');
+    if (mw && mw.classList) mw.classList.toggle('tbl-portrait', tableOrient() === 'portrait');
   }
   function setTableOrient(o) {
     ui.tableOrient = normRotDeg(o);
     saveUi();
+    syncTableOrientClass(); // 레이아웃 클래스를 먼저 바꿔 setOrient→resize()가 새 칸 크기를 읽게 한다
     if (eTableView) eTableView.setOrient(ui.tableOrient);
     if (stTableView) stTableView.setOrient(ui.tableOrient);
     updateOrientUi();
@@ -7548,12 +7557,16 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
     const clip = currentEditClip();
     const el = $('#eVideoTime');
     if (!clip || !eVideoCtl || !eVideoCtl.ready) {
-      if (el) el.textContent = '영상 미연결 — 구간 ' + (clip ? num(clip.video.startSec, 0).toFixed(2) + '–' + num(clip.video.endSec, 0).toFixed(2) + '초' : '-');
+      if (el) { el.textContent = '영상 미연결'; el.title = ''; }
       updateFeVideoUi();
       return;
     }
     const tau = clamp(eVideoCtl.tau(), 0, editDurA());
-    if (el) el.innerHTML = '현재 <b>' + tau.toFixed(2) + '초</b> · 구간 ' + num(clip.video.startSec, 0).toFixed(2) + '–' + num(clip.video.endSec, 0).toFixed(2) + '초 (' + editDurA().toFixed(2) + '초)';
+    // 한 줄 컨트롤 바에 맞춘 짧은 표시 — 자세히(구간)는 title 툴팁에 남긴다
+    if (el) {
+      el.innerHTML = '<b>' + tau.toFixed(2) + '</b> / ' + editDurA().toFixed(2) + '초';
+      el.title = '현재 ' + tau.toFixed(2) + '초 · 구간 ' + num(clip.video.startSec, 0).toFixed(2) + '–' + num(clip.video.endSec, 0).toFixed(2) + '초 (' + editDurA().toFixed(2) + '초)';
+    }
     updateFeVideoUi();
   }
   function updateEditVideoActions(clip) {
@@ -8242,10 +8255,6 @@ body.tab-clip .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    // 통합 윈도우 헤더의 패널 상태 표시(영상 · 배치도) — 꺼진 패널은 .off
-    const sa = $('#mediaStateA'), sb = $('#mediaStateB');
-    if (sa) sa.classList.toggle('off', !showA);
-    if (sb) sb.classList.toggle('off', !showB);
   }
   function setStudyMode(mode) {
     if (['both', 'a', 'b'].indexOf(mode) < 0) return;
